@@ -135,7 +135,12 @@ public static class XamlHelpers
             _ => new Thickness(12),
         };
     public static Thickness GetMailGroupHeaderMargin()
-        => PreferencesService?.MailItemDisplayMode is MailListDisplayMode.Compact or MailListDisplayMode.SingleLine ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 0, 6);
+    {
+        if (PreferencesService?.IsFlatLayoutEnabled == true)
+            return new Thickness(0);
+
+        return PreferencesService?.MailItemDisplayMode is MailListDisplayMode.Compact or MailListDisplayMode.SingleLine ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 0, 6);
+    }
     public static bool IsThreadMessageHead(global::Wino.Mail.Controls.Core.MailListRowKind kind)
         => kind == global::Wino.Mail.Controls.Core.MailListRowKind.ThreadHead;
     public static WinoIconGlyph GetThreadChevronGlyph(bool isExpanded) => isExpanded ? WinoIconGlyph.ChevronDown : WinoIconGlyph.ChevronRight;
@@ -689,12 +694,12 @@ public static class XamlHelpers
             ? Wino.Mail.ViewModels.Collections.MailRowPresentation.ConversationFolderLabel(kind, outsideViewedFolderName)
             : string.Empty;
 
-    public static string GetConversationChildDateText(MailListRowKind kind, MailListThread? thread, IMailListSourceItem? sourceItem)
-        => Wino.Mail.ViewModels.Collections.MailRowPresentation.ConversationChildDateText(
+    public static string GetRowDateText(MailListRowKind kind, MailListThread? thread, IMailListSourceItem? sourceItem, bool isDayInGroupHeader)
+        => Wino.Mail.ViewModels.Collections.MailRowPresentation.RowDateText(
             kind,
             thread,
             sourceItem,
-            PreferencesService?.IsMailListGroupHeadersEnabled ?? true,
+            isDayInGroupHeader,
             CurrentMailTimeFormatPreference);
 
     public static Visibility GetMailItemPreviewTextVisibility(string text)

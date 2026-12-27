@@ -11,8 +11,12 @@ namespace Wino.Core.ML;
 
 public sealed class MagikaContentTypeClassificationModel : IContentTypeClassificationModel, IDisposable
 {
+    private static readonly TimeSpan IdleDisposalDelay = TimeSpan.FromSeconds(30);
     private readonly string _modelDirectory;
-    private readonly Lazy<Task<ModelState>> _modelState;
+    private readonly object _stateLock = new();
+    private Task<ModelState>? _modelState;
+    private int _activeUses;
+    private long _idleGeneration;
     private bool _disposed;
 
     // The model is only usable when the Visual C++ runtime onnxruntime.dll links against can be loaded safely.
@@ -30,9 +34,6 @@ public sealed class MagikaContentTypeClassificationModel : IContentTypeClassific
     internal MagikaContentTypeClassificationModel(string modelDirectory)
     {
         _modelDirectory = modelDirectory;
-        _modelState = new Lazy<Task<ModelState>>(
-            () => Task.Run(LoadModelState),
-            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public async ValueTask<ContentTypeClassificationResult> ClassifyAsync(
@@ -47,9 +48,10 @@ public sealed class MagikaContentTypeClassificationModel : IContentTypeClassific
         if (!IsSupported)
             return ContentTypeClassificationResult.Unavailable;
 
+        var modelStateTask = AcquireModelState();
         try
         {
-            var state = await _modelState.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var state = await modelStateTask.WaitAsync(cancellationToken).ConfigureAwait(false);
             var originalPosition = content.Position;
 
             try
@@ -112,6 +114,87 @@ public sealed class MagikaContentTypeClassificationModel : IContentTypeClassific
         {
             return new ContentTypeClassificationResult(ContentTypeClassificationStatus.Failed);
         }
+        finally
+        {
+            ReleaseModelState();
+        }
+    }
+
+    private Task<ModelState> AcquireModelState()
+    {
+        lock (_stateLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            _activeUses++;
+            _idleGeneration++;
+            _modelState ??= Task.Run(LoadModelState);
+            return _modelState;
+        }
+    }
+
+    private void ReleaseModelState()
+    {
+        Task<ModelState>? stateToDispose = null;
+        lock (_stateLock)
+        {
+            _activeUses--;
+            if (_activeUses == 0)
+            {
+                if (_disposed)
+                {
+                    stateToDispose = _modelState;
+                    _modelState = null;
+                }
+                else
+                {
+                    var generation = ++_idleGeneration;
+                    _ = DisposeModelStateAfterIdleAsync(generation);
+                }
+            }
+        }
+
+        if (stateToDispose is not null)
+            DisposeModelState(stateToDispose);
+    }
+
+    private async Task DisposeModelStateAfterIdleAsync(long generation)
+    {
+        await Task.Delay(IdleDisposalDelay).ConfigureAwait(false);
+
+        Task<ModelState>? stateToDispose = null;
+        lock (_stateLock)
+        {
+            if (_disposed || _activeUses != 0 || _idleGeneration != generation)
+                return;
+
+            stateToDispose = _modelState;
+            _modelState = null;
+        }
+
+        if (stateToDispose is not null)
+            DisposeModelState(stateToDispose);
+    }
+
+    private static void DisposeModelState(Task<ModelState> modelState)
+    {
+        if (modelState.IsCompletedSuccessfully)
+        {
+            modelState.Result.Session.Dispose();
+            return;
+        }
+
+        _ = modelState.ContinueWith(
+            static completed =>
+            {
+                if (completed.IsCompletedSuccessfully)
+                    completed.Result.Session.Dispose();
+                else
+                    _ = completed.Exception;
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     private ModelState LoadModelState()
@@ -231,30 +314,23 @@ public sealed class MagikaContentTypeClassificationModel : IContentTypeClassific
 
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
-        _disposed = true;
-
-        if (!_modelState.IsValueCreated)
-            return;
-
-        var modelState = _modelState.Value;
-        if (modelState.IsCompletedSuccessfully)
+        Task<ModelState>? stateToDispose = null;
+        lock (_stateLock)
         {
-            modelState.Result.Session.Dispose();
-            return;
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            _idleGeneration++;
+            if (_activeUses == 0)
+            {
+                stateToDispose = _modelState;
+                _modelState = null;
+            }
         }
 
-        _ = modelState.ContinueWith(
-            completed =>
-            {
-                if (completed.IsCompletedSuccessfully)
-                    completed.Result.Session.Dispose();
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        if (stateToDispose is not null)
+            DisposeModelState(stateToDispose);
     }
 
     private sealed record ModelState(

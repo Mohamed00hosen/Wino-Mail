@@ -63,6 +63,7 @@ public enum WinoPage
     IntelligenceCoveragePage,
     CompanionSettingsPage,
     NotificationSettingsPage,
+    CustomNotificationSoundsPage,
     ReaderActionsPage,
     WidgetsLiveTilesSettingsPage,
     PrivacySecurityPage,
@@ -83,5 +84,6 @@ public enum WinoPage
     SharedMailboxesPage,
     VirtualFoldersPage,
     VirtualFolderEditorPage,
-    AccessibilityPage
+    AccessibilityPage,
+    MailingListsPage
 }

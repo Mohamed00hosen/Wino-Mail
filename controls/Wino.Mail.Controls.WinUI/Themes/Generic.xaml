@@ -50,6 +50,7 @@
             -->
             <Thickness x:Key="WinoSearchBarFieldBorderThickness">1</Thickness>
             <Thickness x:Key="WinoSearchBarFieldFocusedBorderThickness">1,1,1,2</Thickness>
+            <CornerRadius x:Key="WinoSearchBarFieldCornerRadius">16</CornerRadius>
             <StaticResource x:Key="WinoSearchBarFieldBorderBrush" ResourceKey="TextControlBorderBrush" />
             <StaticResource x:Key="WinoSearchBarFieldBackgroundBrush" ResourceKey="TextControlBackground" />
             <StaticResource x:Key="WinoSearchBarFieldFocusedBackgroundBrush" ResourceKey="TextControlBackgroundFocused" />
@@ -95,6 +96,7 @@
             <!--  Dark keeps the field borderless at rest: the fill alone separates it from the surface.  -->
             <Thickness x:Key="WinoSearchBarFieldBorderThickness">0</Thickness>
             <Thickness x:Key="WinoSearchBarFieldFocusedBorderThickness">0,0,0,2</Thickness>
+            <CornerRadius x:Key="WinoSearchBarFieldCornerRadius">16</CornerRadius>
             <StaticResource x:Key="WinoSearchBarFieldBorderBrush" ResourceKey="TextControlBorderBrush" />
             <StaticResource x:Key="WinoSearchBarFieldBackgroundBrush" ResourceKey="TextControlBackground" />
             <StaticResource x:Key="WinoSearchBarFieldFocusedBackgroundBrush" ResourceKey="TextControlBackgroundFocused" />
@@ -128,6 +130,7 @@
             <StaticResource x:Key="WinoSynchronizationButtonActiveForegroundBrush" ResourceKey="SystemColorHighlightTextColorBrush" />
             <Thickness x:Key="WinoSearchBarFieldBorderThickness">1</Thickness>
             <Thickness x:Key="WinoSearchBarFieldFocusedBorderThickness">1,1,1,2</Thickness>
+            <CornerRadius x:Key="WinoSearchBarFieldCornerRadius">16</CornerRadius>
             <StaticResource x:Key="WinoSearchBarFieldBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
             <StaticResource x:Key="WinoSearchBarFieldBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
             <StaticResource x:Key="WinoSearchBarFieldFocusedBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
@@ -401,12 +404,12 @@
                             Background="{ThemeResource WinoSearchBarFieldBackgroundBrush}"
                             BorderBrush="{ThemeResource WinoSearchBarFieldBorderBrush}"
                             BorderThickness="{ThemeResource WinoSearchBarFieldBorderThickness}"
-                            CornerRadius="16">
+                            CornerRadius="{ThemeResource WinoSearchBarFieldCornerRadius}">
                             <Grid>
                                 <Border
                                     x:Name="PART_OnlineTint"
                                     Background="{ThemeResource WinoSearchBarOnlineBackgroundBrush}"
-                                    CornerRadius="16"
+                                    CornerRadius="{ThemeResource WinoSearchBarFieldCornerRadius}"
                                     IsHitTestVisible="False"
                                     Visibility="Collapsed" />
                                 <!--
@@ -642,18 +645,20 @@
                                 x:Name="PART_HeaderHoverBackground"
                                 Grid.ColumnSpan="3"
                                 Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                CornerRadius="7"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <Border
                                 x:Name="PART_HeaderPressedBackground"
                                 Grid.ColumnSpan="3"
                                 Background="{ThemeResource SubtleFillColorTertiaryBrush}"
+                                CornerRadius="7"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <Button
                                 x:Name="PART_HeaderToggleButton"
-                                MinHeight="40"
-                                Padding="10,5"
+                                MinHeight="36"
+                                Padding="12,4,6,4"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch"
                                 AutomationProperties.AutomationId="WinoIntelligenceHeaderToggleButton"
@@ -673,9 +678,8 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <accountIcon:WinoFontIcon
                                         x:Name="PART_HeaderIcon"
@@ -699,16 +703,19 @@
                                         FontSize="11"
                                         Foreground="{ThemeResource WinoIntelligenceHeaderSecondaryTextBrush}"
                                         TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap"
                                         Visibility="Collapsed" />
                                     <!--  Subtitle and processing status are mutually exclusive, so they share this cell.  -->
-                                    <Grid Grid.Column="3" VerticalAlignment="Center">
+                                    <Grid Grid.Column="3" MinWidth="0" VerticalAlignment="Center">
                                         <TextBlock
                                             x:Name="PART_SubtitleTextBlock"
+                                            HorizontalAlignment="Stretch"
                                             VerticalAlignment="Center"
                                             AutomationProperties.AccessibilityView="Raw"
                                             FontSize="11"
                                             Foreground="{ThemeResource WinoIntelligenceHeaderSecondaryTextBrush}"
-                                            TextTrimming="CharacterEllipsis" />
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
                                         <StackPanel
                                             x:Name="PART_ProcessingStatusPanel"
                                             VerticalAlignment="Center"
@@ -733,16 +740,25 @@
                             </Button>
                             <StackPanel
                                 Grid.Column="1"
-                                Margin="6,4,0,4"
+                                Margin="4,2,0,2"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal"
-                                Spacing="10">
+                                Spacing="6">
                                 <!--  The action chips sit on the header row so they work without expanding the card.  -->
                                 <winoPrimitives:WinoWrapPanel x:Name="PART_ChipRail" VerticalAlignment="Center" HorizontalSpacing="6" VerticalSpacing="6">
                                     <Button
                                         x:Name="PART_TranslateChipButton"
+                                        MinHeight="30"
+                                        Padding="8,4,10,4"
                                         AutomationProperties.AutomationId="WinoIntelligenceHeaderTranslateChipButton"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        CornerRadius="4"
                                         Style="{StaticResource WinoIntelligenceChipButtonStyle}">
+                                        <Button.Resources>
+                                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                        </Button.Resources>
                                         <Grid ColumnSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -786,8 +802,17 @@
 
                                     <Button
                                         x:Name="PART_SummaryChipButton"
+                                        MinHeight="30"
+                                        Padding="8,4,10,4"
                                         AutomationProperties.AutomationId="WinoIntelligenceHeaderSummarizeButton"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        CornerRadius="4"
                                         Style="{StaticResource WinoIntelligenceChipButtonStyle}">
+                                        <Button.Resources>
+                                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                        </Button.Resources>
                                         <Grid ColumnSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -926,7 +951,8 @@
                                     Visibility="Collapsed" />
                                 <Button
                                     x:Name="PART_ProcessButton"
-                                    Padding="9,3"
+                                    MinHeight="30"
+                                    Padding="8,3"
                                     VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="WinoIntelligenceHeaderProcessButton"
                                     Content="{TemplateBinding ProcessButtonText}"

@@ -69,6 +69,7 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
     private readonly MailView _mailView;
     private readonly EngineReaderPresentation _readerPresentation;
     private readonly EngineMailMessageReader _messageReader;
+    private readonly ReplyBubblePresenter _replyBubbles;
 
     // Selections can overlap: one message's render may still be awaiting its intelligence context
     // when the next arrives. Only the newest render is allowed to touch reader state.
@@ -111,12 +112,12 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
             App.Current.Services.GetRequiredService<MailEngineHost>(),
             _readerPresentation,
             ViewModel.SecureMimeContextFactory,
-            () => ViewModel.ShouldStripLinkTrackingParameters)
-        {
-            FoldRowTemplate = FluentFoldRowTemplate.Instance
-        };
+            () => ViewModel.ShouldStripLinkTrackingParameters);
+        _replyBubbles = new ReplyBubblePresenter(_messageReader, ReplyPalette, _preferencesService);
         _messageReader.InsightsChanged += MessageReader_InsightsChanged;
         _messageReader.TrackersChanged += MessageReader_TrackersChanged;
+
+        ApplyReadingPaneCardStyle();
 
         InitializeWinoIntelligenceHeader();
 
@@ -192,7 +193,7 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
     private void RestoreRetainedResources()
     {
         Bindings.Update();
-        ReaderHeaderCard.Shadow ??= new ThemeShadow();
+        ApplyReadingPaneCardStyle();
         _areRetainedResourcesReleased = false;
     }
 
@@ -444,7 +445,7 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
             AutomationId = "MailRenderingSelectAll"
         });
 
-        EngineContextMenu.Show(_mailView, new Windows.Foundation.Point(request.ViewPoint.X, request.ViewPoint.Y), entries, MailRendererHost.ActualTheme);
+        EngineContextMenu.Show(_mailView, new Windows.Foundation.Point(request.ViewPoint.X, request.ViewPoint.Y), entries);
     }
 
     private static async Task CopyImageToClipboardAsync(MailResource image)
@@ -725,7 +726,30 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
 
     void IRecipient<ApplicationThemeChanged>.Receive(ApplicationThemeChanged message)
     {
-        DispatcherQueue.TryEnqueue(() => ViewModel.ApplyApplicationTheme(message.IsUnderlyingThemeDark));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ViewModel.ApplyApplicationTheme(message.IsUnderlyingThemeDark);
+            _replyBubbles.Apply();
+            ApplyReadingPaneCardStyle();
+        });
+    }
+
+    /// <summary>
+    /// The card elevation (Translation + ThemeShadow) cannot be a ThemeResource, so the flat layout removes it here.
+    /// The other layout values come from WinoLayoutResources.
+    /// </summary>
+    private void ApplyReadingPaneCardStyle()
+    {
+        if (_preferencesService.IsFlatLayoutEnabled)
+        {
+            ReaderHeaderCard.Translation = System.Numerics.Vector3.Zero;
+            ReaderHeaderCard.Shadow = null;
+        }
+        else
+        {
+            ReaderHeaderCard.Translation = new System.Numerics.Vector3(0f, 0f, 20f);
+            ReaderHeaderCard.Shadow ??= new Microsoft.UI.Xaml.Media.ThemeShadow();
+        }
     }
 
     [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
@@ -816,6 +840,14 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
             },
             new ContextFlyoutCommandEntry
             {
+                Text = Translator.Buttons_Copy,
+                Icon = new ContextFlyoutIcon(WinoIconGlyphs.GetGlyph(WinoIconGlyph.Copy)),
+                Command = ViewModel.CopyAttachmentCommand,
+                CommandParameter = attachment,
+                AutomationId = "MailRenderingAttachmentCopy"
+            },
+            new ContextFlyoutCommandEntry
+            {
                 Text = Translator.Buttons_Save,
                 Icon = new ContextFlyoutIcon(WinoIconGlyphs.GetGlyph(WinoIconGlyph.Save)),
                 Command = ViewModel.SaveAttachmentCommand,
@@ -847,6 +879,7 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
         WeakReferenceMessenger.Default.Register<ApplicationThemeChanged>(this);
         _intelligence.Attach();
         AttachAccessibility();
+        _replyBubbles.StartWatching();
     }
 
     protected override void UnregisterRecipients()
@@ -856,6 +889,7 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
         WeakReferenceMessenger.Default.Unregister<ApplicationThemeChanged>(this);
         _intelligence.Detach();
         DetachAccessibility();
+        _replyBubbles.StopWatching();
     }
 
     public string GetHeaderAutomationName(string? subject, DateTime creationDate, TimeFormatPreference timeFormat)

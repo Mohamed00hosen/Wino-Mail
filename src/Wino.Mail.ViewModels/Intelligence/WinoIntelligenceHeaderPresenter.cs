@@ -48,6 +48,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     private readonly IPreferencesService _preferencesService;
     private readonly IMailDialogService _dialogService;
     private readonly IMailContentProjector _contentProjector;
+    private readonly IVerificationCodeResolver _verificationCodeResolver;
     private readonly IDispatcher _dispatcher;
     private readonly HashSet<Guid> _liveFeatureRequestIds = [];
     private Guid? _aiDetailsRequestId;
@@ -79,6 +80,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
                                            IPreferencesService preferencesService,
                                            IMailDialogService dialogService,
                                            IMailContentProjector contentProjector,
+                                           IVerificationCodeResolver verificationCodeResolver,
                                            IDispatcher dispatcher,
                                            IMessenger messenger)
     {
@@ -89,6 +91,7 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
         _preferencesService = preferencesService;
         _dialogService = dialogService;
         _contentProjector = contentProjector;
+        _verificationCodeResolver = verificationCodeResolver;
         _dispatcher = dispatcher;
 
         TranslationLanguages = new[]
@@ -691,10 +694,21 @@ public sealed partial class WinoIntelligenceHeaderPresenter : ObservableObject, 
     /// any subscription or classification.
     /// </summary>
     private string DetectVerificationCode()
-        // Personal build: use the same subject/preview matching as the toast, plus the loaded body.
-        => VerificationCodeExtractor.FromHeader(_subject, _currentMailItem?.MailCopy.PreviewText)
-           ?? VerificationCodeExtractor.FromHeader(_subject, _readerText ?? _inferenceProjection?.NormalizedText)
-           ?? string.Empty;
+    {
+        // Personal build: use the shared cache/header first, then keep the loaded body as fallback.
+        var mailItem = _currentMailItem;
+        var mail = mailItem?.MailCopy;
+        var code = mail is null ? null : _verificationCodeResolver.GetCached(mail);
+        code ??= VerificationCodeExtractor.FromHeader(_subject, mail?.PreviewText);
+        code ??= VerificationCodeExtractor.FromHeader(_subject, _readerText ?? _inferenceProjection?.NormalizedText);
+        if (code is not null && mail is not null)
+        {
+            _verificationCodeResolver.Remember(mail, code);
+            mailItem?.ApplyVerificationCode(code);
+        }
+
+        return code ?? string.Empty;
+    }
 
     private void RefreshAiDetailsAvailability()
     {

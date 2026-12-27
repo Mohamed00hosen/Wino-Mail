@@ -17,7 +17,8 @@ public sealed partial class EngineMailMessageReader
     private const string FallbackDateLanguage = "en-US";
     private const int MaximumDateTimeGap = 5;
 
-    private readonly LocalDateTextAnalyzer _dateAnalyzer = new();
+    // Personal build: create the explicit date analyzer only while date detection is enabled.
+    private LocalDateTextAnalyzer? _dateAnalyzer;
     private MailReaderSession? _watchedReader;
     private MailInsights? _reportedInsights;
     private Func<DateTimeOffset?, AnalysisContext>? _analysisContextFactory;
@@ -63,11 +64,11 @@ public sealed partial class EngineMailMessageReader
         _showDates = options?.FindDates == true;
         if (!_showDates)
         {
-            _presentation.TextAnalyzer = null;
-            _presentation.AnalysisContextFactory = null;
+            ReleaseDateAnalysis();
             return;
         }
 
+        _dateAnalyzer ??= new LocalDateTextAnalyzer();
         _analysisContextFactory ??= sent =>
         {
             // Dates without a year and times without a date use the message date as their day.
@@ -78,6 +79,15 @@ public sealed partial class EngineMailMessageReader
 
         _presentation.AnalysisContextFactory = _analysisContextFactory;
         _presentation.TextAnalyzer = _dateAnalyzer;
+    }
+
+    private void ReleaseDateAnalysis()
+    {
+        _presentation.TextAnalyzer = null;
+        _presentation.AnalysisContextFactory = null;
+        _dateAnalyzer = null;
+        _analysisContextFactory = null;
+        _showDates = false;
     }
 
     private static AnalysisContext CreateAnalysisContext(DateTime reference)

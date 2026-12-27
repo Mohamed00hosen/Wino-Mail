@@ -461,6 +461,15 @@
             IsNavigationStackEnabled="False"
             Navigated="MainFrameNavigated" />
 
+        <!--  Classic: a thin hairline under the title bar spanning both columns. Default height 0 (invisible).  -->
+        <Border
+            x:Name="ShellContentTopSeparator"
+            Grid.Row="1"
+            Height="{ThemeResource ShellContentTopSeparatorHeight}"
+            VerticalAlignment="Top"
+            Background="{ThemeResource ShellContentTopSeparatorBrush}"
+            IsHitTestVisible="False" />
+
         <coreControls:WinoInfoBar
             x:Name="ShellInfoBar"
             Grid.RowSpan="2"

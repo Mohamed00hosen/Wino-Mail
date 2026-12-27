@@ -208,7 +208,7 @@
     </Page.Resources>
 
     <!--  Attachments and the message body  -->
-    <Grid x:Name="RendererGridFrame" Margin="0,2,0,0">
+    <Grid x:Name="RendererGridFrame" Margin="{ThemeResource ReadingPaneFrameMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -231,8 +231,8 @@
             x:Name="ReaderHeaderCard"
             Background="{ThemeResource ReadingPaneBackgroundColorBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource ReaderCardCornerRadius}"
+            BorderThickness="{ThemeResource ReadingPaneCardBorderThickness}"
+            CornerRadius="{ThemeResource ReadingPaneCardCornerRadius}"
             Translation="0,0,20">
             <Border.Shadow>
                 <ThemeShadow />
@@ -1294,10 +1294,10 @@
 
         <Border
             Grid.Row="4"
-            Margin="0,6,0,0"
+            Margin="{ThemeResource ReadingPaneBodyMargin}"
             Background="{ThemeResource ReadingPaneBackgroundColorBrush}"
-            CornerRadius="{StaticResource ReaderCardCornerRadius}">
-            <Grid CornerRadius="{StaticResource ReaderCardCornerRadius}">
+            CornerRadius="{ThemeResource ReadingPaneBodyCornerRadius}">
+            <Grid CornerRadius="{ThemeResource ReadingPaneBodyCornerRadius}">
 
                 <!--
                     Hosts the mail view, which the page creates in code. The host carries the reader's
@@ -1307,7 +1307,7 @@
                     x:Name="MailRendererHost"
                     ActualThemeChanged="MailRendererHost_ActualThemeChanged"
                     Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                    CornerRadius="{StaticResource ReaderCardCornerRadius}"
+                    CornerRadius="{ThemeResource ReadingPaneBodyCornerRadius}"
                     Loaded="MailRendererHost_Loaded"
                     RequestedTheme="{x:Bind GetReaderElementTheme(ViewModel.IsDarkWebviewRenderer), Mode=OneWay}"
                     Unloaded="MailRendererHost_Unloaded">
@@ -1323,6 +1323,7 @@
                             Invoked="FindPreviousInvoked"
                             Modifiers="Shift" />
                     </Grid.KeyboardAccelerators>
+                    <coreControls:ReplyBubblePalette x:Name="ReplyPalette" />
                 </Grid>
 
                 <!--  Shows where the link under the pointer leads.  -->
@@ -1463,7 +1464,7 @@
                     x:Load="{x:Bind ViewModel.IsLoadingMailContent, Mode=OneWay}"
                     AutomationProperties.AccessibilityView="Raw"
                     Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                    CornerRadius="{StaticResource ReaderCardCornerRadius}"
+                    CornerRadius="{ThemeResource ReadingPaneBodyCornerRadius}"
                     RowSpacing="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -1502,8 +1503,8 @@
                 <Border
                     AutomationProperties.AccessibilityView="Raw"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{StaticResource ReaderCardCornerRadius}"
+                    BorderThickness="{ThemeResource ReadingPaneBodyBorderThickness}"
+                    CornerRadius="{ThemeResource ReadingPaneBodyCornerRadius}"
                     IsHitTestVisible="False" />
             </Grid>
         </Border>

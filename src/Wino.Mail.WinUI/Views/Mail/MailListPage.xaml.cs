@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
@@ -47,6 +48,7 @@ using Wino.Mail.WinUI.Models;
 using Wino.Mail.WinUI.Services;
 using Wino.Mail.WinUI.Views;
 using Wino.Core.Domain.Messaging.Client.Mails;
+using Wino.Core.Domain.Messaging.Client.Shell;
 using Wino.Core.Domain.Messaging.UI;
 using Wino.Mail.WinUI.MenuFlyouts;
 using Wino.Mail.WinUI.Views.Abstract;
@@ -62,6 +64,7 @@ public sealed partial class MailListPage : MailListPageAbstract,
     IRecipient<DisposeRenderingFrameRequested>,
     IRecipient<WinoIntelligenceAccessChanged>,
     IRecipient<WinoIntelligenceEntitlementChanged>,
+    IRecipient<ApplicationThemeChanged>,
     IHostedPopoutSource,
     IWinoFrameProvider,
     IInnerNavigationHost,
@@ -179,6 +182,7 @@ public sealed partial class MailListPage : MailListPageAbstract,
         // GoToState is a no-op until the page is in the live tree. A protocol launch from a toast
         // navigates and selects the mail before the window shows the page, so apply the layout again.
         UpdateAdaptiveness();
+        ApplyMailListCardStyle();
     }
 
     public override void PrepareForClose()
@@ -931,6 +935,27 @@ public sealed partial class MailListPage : MailListPageAbstract,
     public void Receive(WinoIntelligenceEntitlementChanged message)
         => DispatcherQueue.TryEnqueue(async () => await ApplyIntelligenceEntitlementAsync(message.Entitlement.CanAccessSurfaces));
 
+    public void Receive(ApplicationThemeChanged message)
+        => DispatcherQueue.TryEnqueue(ApplyMailListCardStyle);
+
+    /// <summary>
+    /// The card elevation (Translation + ThemeShadow) cannot be a ThemeResource, so the flat layout removes it here.
+    /// The other layout values come from WinoLayoutResources.
+    /// </summary>
+    private void ApplyMailListCardStyle()
+    {
+        if (ViewModel.PreferencesService.IsFlatLayoutEnabled)
+        {
+            MailListContainer.Translation = Vector3.Zero;
+            MailListContainer.Shadow = null;
+        }
+        else
+        {
+            MailListContainer.Translation = new Vector3(0f, 0f, 20f);
+            MailListContainer.Shadow ??= new ThemeShadow();
+        }
+    }
+
     private async Task ApplyIntelligenceEntitlementAsync(bool canAccess)
     {
         if (IsPreparedForClose)
@@ -953,6 +978,7 @@ public sealed partial class MailListPage : MailListPageAbstract,
         WeakReferenceMessenger.Default.Register<WinoIntelligenceEntitlementChanged>(this);
         RegisterSearchResultAnnouncements();
         AttachAccessibilityMode();
+        WeakReferenceMessenger.Default.Register<ApplicationThemeChanged>(this);
         _ = RefreshIntelligenceEntitlementAsync();
     }
 
@@ -967,6 +993,7 @@ public sealed partial class MailListPage : MailListPageAbstract,
         WeakReferenceMessenger.Default.Unregister<WinoIntelligenceEntitlementChanged>(this);
         UnregisterSearchResultAnnouncements();
         DetachAccessibilityMode();
+        WeakReferenceMessenger.Default.Unregister<ApplicationThemeChanged>(this);
     }
 
     private async Task RefreshIntelligenceEntitlementAsync()
