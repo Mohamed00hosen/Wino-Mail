@@ -36,7 +36,7 @@ using Wino.Services.Interfaces;
 
 namespace Wino.Mail.WinUI.Services;
 
-public class NotificationBuilder : INotificationBuilder
+public partial class NotificationBuilder : INotificationBuilder
 {
     private const string NotificationIconRootUri = "ms-appx:///Assets/NotificationIcons/";
     private const string ProviderIconRootUri = "ms-appx:///Assets/Providers/";
@@ -576,7 +576,7 @@ public class NotificationBuilder : INotificationBuilder
     private const int MailCodeFallbackBudgetMilliseconds = 650;
 
     // Personal build: one 650ms budget starts at the first eligible fallback for the whole toast batch.
-    private sealed class MailCodeLookupBudget : IDisposable
+    private sealed partial class MailCodeLookupBudget : IDisposable
     {
         private readonly CancellationTokenSource _timeout = new();
         private long? _startedAt;

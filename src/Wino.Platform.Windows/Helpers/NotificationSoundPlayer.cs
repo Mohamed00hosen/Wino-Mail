@@ -10,7 +10,7 @@ using Wino.Core.Domain.Enums;
 
 namespace Wino.Platform.Windows.Helpers;
 
-public static class NotificationSoundPlayer
+public static partial class NotificationSoundPlayer
 {
     private const uint SoundAsync = 0x0001;
     private const uint SoundNoDefault = 0x0002;
@@ -160,7 +160,7 @@ public static class NotificationSoundPlayer
         return released;
     }
 
-    private sealed class FilePlayback(long generation, MediaPlayer player, MediaSource source) : IDisposable
+    private sealed partial class FilePlayback(long generation, MediaPlayer player, MediaSource source) : IDisposable
     {
         private int _disposed;
 
