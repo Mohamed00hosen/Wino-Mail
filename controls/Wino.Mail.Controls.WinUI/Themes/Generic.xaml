@@ -753,13 +753,13 @@
                                         AutomationProperties.AutomationId="WinoIntelligenceHeaderTranslateChipButton"
                                         Background="Transparent"
                                         BorderThickness="0"
-                                        CornerRadius="4"
+                                        CornerRadius="0"
                                         Style="{StaticResource WinoIntelligenceChipButtonStyle}">
                                         <Button.Resources>
                                             <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
                                             <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
                                         </Button.Resources>
-                                        <Grid ColumnSpacing="8">
+                                        <Grid ColumnSpacing="8" IsHitTestVisible="False">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />

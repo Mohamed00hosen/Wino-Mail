@@ -74,6 +74,8 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
     // Selections can overlap: one message's render may still be awaiting its intelligence context
     // when the next arrives. Only the newest render is allowed to touch reader state.
     private int _renderVersion;
+    // Personal build: guards repeated Translate clicks while the native XAML pointer hit-test workaround is pending.
+    private int? _pendingTranslationVersion;
     private int _activeRenderCount;
     private string _currentRenderedHtml = string.Empty;
     private bool _isReaderViewEnabled;
@@ -1164,15 +1166,48 @@ public sealed partial class MailRenderingPage : MailRenderingPageAbstract,
     private async void IntelligenceHeader_ProcessRequested(object? sender, EventArgs e)
         => await _intelligence.RequestProcessingAsync();
 
-    private async void IntelligenceHeader_ActionInvoked(object? sender, WinoIntelligenceActionEventArgs e)
+    private void IntelligenceHeader_ActionInvoked(object? sender, WinoIntelligenceActionEventArgs e)
     {
         switch (e.Action)
         {
             case WinoIntelligenceAction.Translate:
-                // The header owns the language pickers.
-                _intelligence.SelectedSourceLanguage = IntelligenceHeader.SelectedSourceLanguage;
-                _intelligence.SelectedTargetLanguage = IntelligenceHeader.SelectedTargetLanguage;
-                await _intelligence.TranslateAsync();
+                var renderVersion = Volatile.Read(ref _renderVersion);
+                var capturedItem = _currentMailItem;
+
+                if (_pendingTranslationVersion == renderVersion)
+                    return;
+
+                _pendingTranslationVersion = renderVersion;
+
+                // Personal build: let native XAML pointer hit-test finish before changing header visuals or the reader.
+                var enqueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+                {
+                    try
+                    {
+                        if (!IsLoaded || IsStaleRender(renderVersion) || !ReferenceEquals(capturedItem, _currentMailItem))
+                            return;
+
+                        // The header owns the language pickers.
+                        _intelligence.SelectedSourceLanguage = IntelligenceHeader.SelectedSourceLanguage;
+                        _intelligence.SelectedTargetLanguage = IntelligenceHeader.SelectedTargetLanguage;
+                        await _intelligence.TranslateAsync();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning(ex, "Translation action failed.");
+                    }
+                    finally
+                    {
+                        if (_pendingTranslationVersion == renderVersion)
+                            _pendingTranslationVersion = null;
+                    }
+                });
+
+                if (!enqueued && _pendingTranslationVersion == renderVersion)
+                    _pendingTranslationVersion = null;
                 break;
             case WinoIntelligenceAction.CancelTranslation:
                 _intelligence.CancelTranslation();
