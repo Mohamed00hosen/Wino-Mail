@@ -98,7 +98,7 @@
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
     <PackageVersion Include="System.Text.Encodings.Web" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
-    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageVersion Include="WinUIEx" Version="2.9.3" />
     <!-- Android (net11.0-android) platform packages -->
     <PackageVersion Include="Xamarin.AndroidX.Browser" Version="1.10.0.1" />
