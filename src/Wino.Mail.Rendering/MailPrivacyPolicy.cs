@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Wino.Core.Domain;
 using Wino.Tuval.Policy;
@@ -27,7 +28,28 @@ public static class MailPrivacyPolicy
         "/email/open"
     ];
 
+    private static readonly string[] BlockedElementTags =
+    [
+        "script",
+        "iframe",
+        "frame",
+        "frameset",
+        "object",
+        "embed",
+        "applet",
+        "portal",
+        "link",
+        "base",
+        "audio",
+        "video",
+        "source",
+        "track",
+        "noscript"
+    ];
+
     public static MailPolicy Value { get; } = Create();
+
+    public static MailPolicy Blocked { get; } = CreateBlocked();
 
     private static MailPolicy Create()
     {
@@ -52,5 +74,24 @@ public static class MailPrivacyPolicy
         };
 
         return baseline with { Resources = resources, Links = links };
+    }
+
+    private static MailPolicy CreateBlocked()
+    {
+        var elements = new Dictionary<string, ElementRule>(Value.Sanitizer.Elements, StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in BlockedElementTags)
+            elements[tag] = new ElementRule("wino.block." + tag, ElementAction.Remove, new HashSet<string>());
+
+        return Value with
+        {
+            Resources = Value.Resources with
+            {
+                Mode = RemoteContentMode.BlockAll,
+                // Tuval 1.1.1 treats empty RemoteKinds as unrestricted; a nonempty set with no valid kind denies all remote requests while cid/data resolve first.
+                RemoteKinds = new HashSet<ResourceKind> { (ResourceKind)byte.MaxValue }
+            },
+            Css = Value.Css with { DropImports = true },
+            Sanitizer = Value.Sanitizer with { Elements = elements }
+        };
     }
 }

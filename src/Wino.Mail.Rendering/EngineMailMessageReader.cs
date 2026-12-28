@@ -422,7 +422,7 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
 
         return new ReaderLoadOptions
         {
-            Policy = MailPrivacyPolicy.Value,
+            Policy = isEverythingBlocked ? MailPrivacyPolicy.Blocked : MailPrivacyPolicy.Value,
             User = new UserPolicyAdjustments
             {
                 RemoteContent = ToEngineMode(remoteContent),
