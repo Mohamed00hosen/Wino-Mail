@@ -153,6 +153,24 @@ internal static class Program
                 source.Contains($"MailPrivacyPolicy.For({guard}", StringComparison.Ordinal),
                 $"{file} must select its reader policy through MailPrivacyPolicy.For({guard}).");
         }
+
+        var readerSource = File.ReadAllText(Path.Combine(renderingDirectory, "EngineMailMessageReader.cs"));
+        Require(
+            readerSource.Contains("_view.LoadAsync(variant, loadOptions with", StringComparison.Ordinal),
+            "Translation variants must reuse the message's guarded load options.");
+        Require(
+            readerSource.Contains("_view.LoadAsync(content, loadOptions with", StringComparison.Ordinal),
+            "Returning from a translation must reload the message with its guarded load options.");
+
+        var privacySourcePath = Path.GetFullPath(Path.Combine(renderingDirectory, "..", "Wino.Mail.ViewModels", "MailRenderingPageViewModel.Privacy.cs"));
+        var privacySource = File.ReadAllText(privacySourcePath);
+        Require(
+            privacySource.Contains("IsPrivacyCountVisible => BlockedTrackerCount > 0 &&", StringComparison.Ordinal)
+            && privacySource.Contains("(PrivacyState == PrivacyButtonState.Count || PrivacyState == PrivacyButtonState.Blocked);", StringComparison.Ordinal),
+            "Strict mode must keep the recognized blocked-tracker count visible.");
+        Require(
+            privacySource.Split("[NotifyPropertyChangedFor(nameof(IsPrivacyCountVisible))]", StringSplitOptions.None).Length - 1 >= 2,
+            "Both tracker count and privacy state changes must notify IsPrivacyCountVisible.");
     }
 
     private static void CheckSanitizing()
