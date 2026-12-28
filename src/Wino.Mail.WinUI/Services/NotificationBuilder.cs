@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -29,12 +30,13 @@ using Wino.Mail.WinUI.Activation;
 using Wino.NotificationHost.Contracts;
 using Wino.Core.Domain.Messaging.UI;
 using Wino.Mail.WinUI.Helpers;
+using Wino.Platform.Windows.Helpers;
 using Wino.Platform.Windows.Services;
 using Wino.Services.Interfaces;
 
 namespace Wino.Mail.WinUI.Services;
 
-public class NotificationBuilder : INotificationBuilder
+public partial class NotificationBuilder : INotificationBuilder
 {
     private const string NotificationIconRootUri = "ms-appx:///Assets/NotificationIcons/";
     private const string ProviderIconRootUri = "ms-appx:///Assets/Providers/";
@@ -66,6 +68,8 @@ public class NotificationBuilder : INotificationBuilder
     private readonly INotificationHostClient _notificationHostClient;
     private readonly INotificationPolicyService _notificationPolicyService;
     private readonly IAppLockService _appLockService;
+    private readonly IVerificationCodeResolver _verificationCodeResolver;
+    private readonly ICustomNotificationSoundService _customNotificationSoundService;
     private readonly CalendarReminderToastPlan _calendarReminderToastPlan;
 
     public NotificationBuilder(IAccountService accountService,
@@ -77,6 +81,8 @@ public class NotificationBuilder : INotificationBuilder
                                INotificationHostClient notificationHostClient,
                                INotificationPolicyService notificationPolicyService,
                                IAppLockService appLockService,
+                               IVerificationCodeResolver verificationCodeResolver,
+                               ICustomNotificationSoundService customNotificationSoundService,
                                CalendarReminderToastPlan calendarReminderToastPlan)
     {
         _calendarReminderToastPlan = calendarReminderToastPlan;
@@ -89,6 +95,8 @@ public class NotificationBuilder : INotificationBuilder
         _notificationHostClient = notificationHostClient;
         _notificationPolicyService = notificationPolicyService;
         _appLockService = appLockService;
+        _verificationCodeResolver = verificationCodeResolver;
+        _customNotificationSoundService = customNotificationSoundService;
 
         WeakReferenceMessenger.Default.Register<MailReadStatusChanged>(this, (r, msg) =>
         {
@@ -115,6 +123,7 @@ public class NotificationBuilder : INotificationBuilder
         // Personal build: each inbox item gets a stable toast tag and its own navigation target.
         // A failed lookup or a rejected toast must not suppress the rest of a burst.
         var accounts = await _accountService.GetAccountsAsync();
+        using var codeBudget = new MailCodeLookupBudget();
         // Personal build: newest first so an older code in the same sync never replaces the latest one.
         foreach (var item in downloadedMailItems.OrderByDescending(item => item.CreationDate))
         {
@@ -130,7 +139,7 @@ public class NotificationBuilder : INotificationBuilder
 
                 var settings = NotificationSettingsResolver.ResolveMail(_preferencesService, account.Preferences);
                 if (settings.IsEnabled && NotificationContentRules.IsWithinNotificationScope(mail, settings with { Scope = MailNotificationScope.InboxOnly }))
-                    await CreateSingleNotificationAsync(mail, account);
+                    await CreateSingleNotificationAsync(mail, account, allowRemote: true, codeBudget);
             }
             catch (Exception ex)
             {
@@ -143,9 +152,10 @@ public class NotificationBuilder : INotificationBuilder
     {
         try
         {
+            using var codeBudget = new MailCodeLookupBudget();
             foreach (var mailItem in mailItems)
             {
-                await CreateSingleNotificationAsync(mailItem);
+                await CreateSingleNotificationAsync(mailItem, account: null, allowRemote: false, codeBudget);
             }
         }
         catch (Exception ex)
@@ -563,11 +573,53 @@ public class NotificationBuilder : INotificationBuilder
     // Personal build: share only short-lived toast IDs across transient builders. Never retain the codes.
     private static readonly SemaphoreSlim CodeToastGate = new(1, 1);
     private static readonly Dictionary<(Guid Account, string Sender), (DateTime Sent, Guid Id, long Expires)> RecentCodes = new();
+    private const int MailCodeFallbackBudgetMilliseconds = 650;
 
-    private async Task CreateSingleNotificationAsync(MailCopy mailItem, MailAccount? account = null)
+    // Personal build: one 650ms budget starts at the first eligible fallback for the whole toast batch.
+    private sealed partial class MailCodeLookupBudget : IDisposable
+    {
+        private readonly CancellationTokenSource _timeout = new();
+        private long? _startedAt;
+
+        public CancellationToken Token => _timeout.Token;
+
+        public bool TryGetRemaining(out TimeSpan remaining)
+        {
+            if (_startedAt is not { } startedAt)
+            {
+                _startedAt = Stopwatch.GetTimestamp();
+                _timeout.CancelAfter(MailCodeFallbackBudgetMilliseconds);
+                startedAt = _startedAt.Value;
+            }
+
+            remaining = TimeSpan.FromMilliseconds(MailCodeFallbackBudgetMilliseconds) - Stopwatch.GetElapsedTime(startedAt);
+            if (remaining > TimeSpan.Zero)
+                return true;
+
+            _timeout.Cancel();
+            remaining = TimeSpan.Zero;
+            return false;
+        }
+
+        public void Cancel() => _timeout.Cancel();
+
+        public void Dispose()
+        {
+            Cancel();
+            _timeout.Dispose();
+        }
+    }
+
+    private async Task CreateSingleNotificationAsync(MailCopy mailItem, MailAccount? account, bool allowRemote, MailCodeLookupBudget codeBudget)
     {
         var preferences = account?.Preferences;
-        var builder = BuildSingleMailNotification(mailItem, preferences, out var hasCode);
+        var canOfferCode = CanOfferMailCode(preferences);
+        var code = canOfferCode ? _verificationCodeResolver.ResolveHeader(mailItem) : null;
+        if (code is null && canOfferCode &&
+            VerificationCodeExtractor.HasStrongHint(mailItem.Subject, mailItem.PreviewText))
+            code = await ResolveNotificationCodeAsync(mailItem, allowRemote, codeBudget).ConfigureAwait(false);
+
+        var (builder, soundFilePath) = BuildSingleMailNotification(mailItem, preferences, code, out var hasCode);
         if (!string.IsNullOrWhiteSpace(account?.Name) &&
             !NotificationSettingsResolver.HidesNotificationContent(preferences) &&
             NotificationSettingsResolver.ResolveMail(_preferencesService, preferences).Content != MailNotificationContent.Nothing)
@@ -576,14 +628,27 @@ public class NotificationBuilder : INotificationBuilder
         var tag = mailItem.UniqueId.ToString();
         if (!hasCode || account == null || string.IsNullOrWhiteSpace(mailItem.FromAddress))
         {
-            await ShowNotificationAsync(NotificationHostApplication.Mail, builder, tag, preferences);
+            await ShowMailNotificationWithSoundAsync(builder, tag, preferences, soundFilePath);
             return;
         }
 
         var replaced = await ShowLatestCodeAsync(account.Id, mailItem.FromAddress, mailItem.UniqueId, mailItem.CreationDate,
-            () => ShowNotificationAsync(NotificationHostApplication.Mail, builder, tag, preferences));
+            () => ShowMailNotificationWithSoundAsync(builder, tag, preferences, soundFilePath));
         if (replaced is { } olderId)
             QueueRemoveNotifications(new[] { olderId });
+    }
+
+    private async Task<bool> ShowMailNotificationWithSoundAsync(
+        AppNotificationBuilder builder,
+        string? tag,
+        MailAccountPreferences? accountPreferences,
+        string? soundFilePath)
+    {
+        var isShown = await ShowNotificationAsync(NotificationHostApplication.Mail, builder, tag, accountPreferences);
+        if (isShown && soundFilePath != null)
+            NotificationSoundPlayer.PlayFileWithToast(soundFilePath);
+
+        return isShown;
     }
 
     // Only remove the previous notification once its replacement has actually been delivered.
@@ -626,7 +691,16 @@ public class NotificationBuilder : INotificationBuilder
         if (!_notificationPolicyService.Evaluate(NotificationKind.Mail, accountPreferences, deliveryTime).ShouldDeliver)
             return null;
 
-        var builder = BuildSingleMailNotification(mailItem, accountPreferences, out _);
+        var canOfferCode = CanOfferMailCode(accountPreferences);
+        var code = canOfferCode ? _verificationCodeResolver.ResolveHeader(mailItem) : null;
+        if (code is null && canOfferCode &&
+            VerificationCodeExtractor.HasStrongHint(mailItem.Subject, mailItem.PreviewText))
+        {
+            using var codeBudget = new MailCodeLookupBudget();
+            code = await ResolveNotificationCodeAsync(mailItem, allowRemote: false, codeBudget).ConfigureAwait(false);
+        }
+
+        var (builder, _) = BuildSingleMailNotification(mailItem, accountPreferences, code, out _, playsSoundFile: false);
         builder.SetAttributionText(Translator.MailListGroup_BackFromSnooze);
 
         var notification = builder.BuildNotification();
@@ -664,7 +738,42 @@ public class NotificationBuilder : INotificationBuilder
         await ShowNotificationAsync(NotificationHostApplication.Mail, builder, tag, accountPreferences).ConfigureAwait(false);
     }
 
-    private AppNotificationBuilder BuildSingleMailNotification(MailCopy mailItem, MailAccountPreferences? accountPreferences, out bool hasCode)
+    private bool CanOfferMailCode(MailAccountPreferences? accountPreferences)
+    {
+        var settings = NotificationSettingsResolver.ResolveMail(_preferencesService, accountPreferences);
+        return !NotificationSettingsResolver.HidesNotificationContent(accountPreferences) &&
+               !_appLockService.AreNotificationsReadOnly &&
+               settings.Content is MailNotificationContent.SenderSubject or MailNotificationContent.SenderSubjectPreview;
+    }
+
+    private async Task<string?> ResolveNotificationCodeAsync(MailCopy mailItem, bool allowRemote, MailCodeLookupBudget codeBudget)
+    {
+        if (!codeBudget.TryGetRemaining(out var remaining))
+            return null;
+
+        try
+        {
+            return await _verificationCodeResolver
+                .ResolveAsync(mailItem, allowRemote, codeBudget.Token)
+                .WaitAsync(remaining)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            codeBudget.Cancel();
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private (AppNotificationBuilder Builder, string? SoundFilePath) BuildSingleMailNotification(MailCopy mailItem, MailAccountPreferences? accountPreferences, string? resolvedCode, out bool hasCode, bool playsSoundFile = true)
     {
         var settings = NotificationSettingsResolver.ResolveMail(_preferencesService, accountPreferences);
         var hidesContent = NotificationSettingsResolver.HidesNotificationContent(accountPreferences);
@@ -694,7 +803,7 @@ public class NotificationBuilder : INotificationBuilder
         // Personal build: the first button copies the code and targets only this message.
         var code = !hidesContent && !_appLockService.AreNotificationsReadOnly &&
                    settings.Content is MailNotificationContent.SenderSubject or MailNotificationContent.SenderSubjectPreview
-            ? VerificationCodeExtractor.FromHeader(mailItem.Subject, mailItem.PreviewText)
+            ? resolvedCode
             : null;
         hasCode = code != null;
         if (code != null)
@@ -717,9 +826,15 @@ public class NotificationBuilder : INotificationBuilder
         }
 
         builder.AddButton(CreateDismissButton());
-        SetSound(builder, settings.Sound);
 
-        return builder;
+        // A rule's sound would tell who wrote or what about on a toast that shows neither.
+        if (hidesContent || settings.Content == MailNotificationContent.Nothing)
+        {
+            SetSound(builder, settings.Sound);
+            return (builder, null);
+        }
+
+        return (builder, SetReceivedMailSound(builder, mailItem, settings.Sound, playsSoundFile));
     }
 
     /// <summary>
@@ -835,6 +950,24 @@ public class NotificationBuilder : INotificationBuilder
 
     private static AppNotificationButton CreateOpenButton()
         => CreateButton(Translator.Buttons_Open, "open");
+
+    /// <summary>
+    /// A custom rule replaces the configured sound; a rule whose file is not on this device leaves it as it is.
+    /// Returns the rule's sound file when the caller must play it, on a toast that is then muted.
+    /// </summary>
+    private string? SetReceivedMailSound(AppNotificationBuilder builder, MailCopy mailItem, NotificationSoundEvent configuredSound, bool playsSoundFile)
+    {
+        var rule = CustomNotificationSoundMatcher.Match(_customNotificationSoundService.GetRules(), mailItem.FromAddress, mailItem.Subject);
+
+        if (playsSoundFile && rule is { Sound: null } && _customNotificationSoundService.GetSoundFilePath(rule.SoundFileName) is { } soundFilePath)
+        {
+            builder.MuteAudio();
+            return soundFilePath;
+        }
+
+        SetSound(builder, rule?.Sound ?? configuredSound);
+        return null;
+    }
 
     private static void SetSound(AppNotificationBuilder builder, NotificationSoundEvent sound)
     {

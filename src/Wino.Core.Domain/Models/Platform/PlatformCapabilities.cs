@@ -41,4 +41,5 @@ public sealed record PlatformCapabilities(
     bool LocalSearch = false,
     bool MailOnly = false,
     bool SingleLineMailList = false,
-    bool AccessibilityMode = false) : IPlatformCapabilities;
+    bool AccessibilityMode = false,
+    bool MailingLists = false) : IPlatformCapabilities;

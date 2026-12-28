@@ -280,6 +280,12 @@ public interface IPreferencesService : INotifyPropertyChanged
     WinoIconStyle IconStyle { get; set; }
 
     /// <summary>
+    /// Setting: Flat layout on Windows. Removes the rounded corners, gaps and shadows of the mail list,
+    /// reading pane and composer cards and draws thin lines between the panes instead. Default off.
+    /// </summary>
+    bool IsFlatLayoutEnabled { get; set; }
+
+    /// <summary>
     /// Setting: How the app mode switcher marks the selected mode. Defaults to the underline.
     /// </summary>
     ModeSwitcherStyle ModeSwitcherStyle { get; set; }
@@ -480,6 +486,11 @@ public interface IPreferencesService : INotifyPropertyChanged
     bool IsConversationFoldingEnabled { get; set; }
 
     /// <summary>
+    /// Setting: How each separately folded earlier message looks in the reader.
+    /// </summary>
+    ConversationReplyStyle ConversationReplyStyle { get; set; }
+
+    /// <summary>
     /// Setting: Show the bookings, orders and deliveries a sender describes with structured data as cards above the message.
     /// </summary>
     bool IsActionCardsEnabled { get; set; }
@@ -585,6 +596,12 @@ public interface IPreferencesService : INotifyPropertyChanged
     NotificationSoundEvent MailNotificationSoundEvent { get; set; }
 
     /// <summary>
+    /// Setting: The ordered custom sound rules for received mail, as JSON. Read and write them through
+    /// <see cref="ICustomNotificationSoundService"/>.
+    /// </summary>
+    string CustomNotificationSoundRules { get; set; }
+
+    /// <summary>
     /// Setting: Display font for the mail reader.
     /// </summary>
     string ReaderFont { get; set; }
@@ -666,6 +683,11 @@ public interface IPreferencesService : INotifyPropertyChanged
     /// Setting: Before sending, point out a message that is larger than the account accepts.
     /// </summary>
     bool IsDraftMessageSizeCheckEnabled { get; set; }
+
+    /// <summary>
+    /// Setting: Before sending, point out a reply to all that goes to many recipients.
+    /// </summary>
+    bool IsDraftReplyAllCheckEnabled { get; set; }
 
 
 

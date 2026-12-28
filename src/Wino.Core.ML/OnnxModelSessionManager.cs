@@ -19,7 +19,12 @@ internal sealed class OnnxModelSessionManager : IDisposable
 
     public OnnxModelSessionManager(string modelPath)
     {
-        _session = new InferenceSession(modelPath);
+        using var options = new SessionOptions
+        {
+            IntraOpNumThreads = 1,
+            InterOpNumThreads = 1
+        };
+        _session = new InferenceSession(modelPath, options);
         _inputName = _session.InputMetadata.Keys.Single();
         OutputLength = checked((int)_session.OutputMetadata.Values.Single().Dimensions.Last());
     }

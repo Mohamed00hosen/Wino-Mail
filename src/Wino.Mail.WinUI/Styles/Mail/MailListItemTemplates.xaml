@@ -145,7 +145,10 @@
             MinHeight="48"
             Padding="0,4,12,4"
             x:DefaultBindMode="OneWay"
-            Background="Transparent">
+            Background="Transparent"
+            Loaded="VerificationCodeRootLoaded"
+            Unloaded="VerificationCodeRootUnloaded"
+            DataContextChanged="VerificationCodeRootDataContextChanged">
             <Grid VerticalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -391,7 +394,10 @@
             MinHeight="44"
             Padding="0,0,12,0"
             x:DefaultBindMode="OneWay"
-            Background="Transparent">
+            Background="Transparent"
+            Loaded="VerificationCodeRootLoaded"
+            Unloaded="VerificationCodeRootUnloaded"
+            DataContextChanged="VerificationCodeRootDataContextChanged">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MaxWidth="220" />
@@ -623,7 +629,10 @@
             MinHeight="68"
             Padding="0,6,12,6"
             x:DefaultBindMode="OneWay"
-            Background="Transparent">
+            Background="Transparent"
+            Loaded="VerificationCodeRootLoaded"
+            Unloaded="VerificationCodeRootUnloaded"
+            DataContextChanged="VerificationCodeRootDataContextChanged">
 
             <!--  Optional rows carry their own top margin instead of Grid RowSpacing, so a collapsed row costs no height.  -->
             <Grid VerticalAlignment="Center">
@@ -880,7 +889,10 @@
             MinHeight="88"
             Padding="0,12,12,12"
             x:DefaultBindMode="OneWay"
-            Background="Transparent">
+            Background="Transparent"
+            Loaded="VerificationCodeRootLoaded"
+            Unloaded="VerificationCodeRootUnloaded"
+            DataContextChanged="VerificationCodeRootDataContextChanged">
 
             <Grid VerticalAlignment="Center">
                 <Grid.RowDefinitions>

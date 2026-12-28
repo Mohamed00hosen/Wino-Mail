@@ -1,9 +1,12 @@
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Misc;
 using Wino.Mail.Controls.Core;
 using Wino.Mail.Controls.Core.HoverActions;
@@ -61,10 +64,112 @@ public sealed partial class MailListItemTemplates
 
     private static async Task CopyCodeAsync(MailItemViewModel? item)
     {
-        if (item is { IsDraft: false } &&
-            VerificationCodeExtractor.FromHeader(item.Subject, item.MailCopy.PreviewText) is { } code &&
+        if (item is { IsDraft: false, ResolvedVerificationCode: { } code } &&
             WinoApplication.Current is App app)
             await app.CopyMailCodeAsync(item.UniqueId, code);
+    }
+
+    // Personal build: realized rows resolve a missing OTP locally; late body codes arrive via messenger.
+    [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+    private void VerificationCodeRootLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement root)
+            return;
+
+        if (root.DataContext is MailItemViewModel item && NeedsVerificationCodeLookup(item))
+        {
+            RegisterVerificationCodeRecipient(root);
+            _ = ResolveLocalVerificationCodeAsync(root, item);
+        }
+        else
+        {
+            UnregisterVerificationCodeRecipient(root);
+        }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+    private void VerificationCodeRootUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement root)
+            UnregisterVerificationCodeRecipient(root);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+    private void VerificationCodeRootDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs e)
+    {
+        UnregisterVerificationCodeRecipient(sender);
+        if (!sender.IsLoaded || e.NewValue is not MailItemViewModel item || !NeedsVerificationCodeLookup(item))
+            return;
+
+        RegisterVerificationCodeRecipient(sender);
+        _ = ResolveLocalVerificationCodeAsync(sender, item);
+    }
+
+    private static bool NeedsVerificationCodeLookup(MailItemViewModel item)
+        => !item.IsDraft && !item.HasVerificationCode &&
+           VerificationCodeExtractor.HasStrongHint(item.Subject, item.MailCopy.PreviewText);
+
+    private static void RegisterVerificationCodeRecipient(FrameworkElement root)
+    {
+        if (!WeakReferenceMessenger.Default.IsRegistered<VerificationCodeAvailable>(root))
+        {
+            WeakReferenceMessenger.Default.Register<VerificationCodeAvailable>(root, static (recipient, message) =>
+                OnVerificationCodeAvailable(recipient, message));
+        }
+    }
+
+    private static void UnregisterVerificationCodeRecipient(FrameworkElement root)
+        => WeakReferenceMessenger.Default.Unregister<VerificationCodeAvailable>(root);
+
+    [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
+    private static void OnVerificationCodeAvailable(object recipient, VerificationCodeAvailable message)
+    {
+        if (recipient is not FrameworkElement root || root.DispatcherQueue is not { } dispatcher)
+            return;
+
+        dispatcher.TryEnqueue(() =>
+        {
+            if (!root.IsLoaded || root.DataContext is not MailItemViewModel item)
+                return;
+
+            var mail = item.MailCopy;
+            var accountId = mail.AssignedAccount?.Id ?? mail.AssignedFolder?.MailAccountId;
+            if (accountId != message.AccountId || mail.FileId != message.FileId || item.IsDraft)
+                return;
+
+            if (WinoApplication.Current is not App app)
+                return;
+
+            var resolver = app.Services.GetRequiredService<IVerificationCodeResolver>();
+            if (resolver.GetCached(mail) is { } code)
+                item.ApplyVerificationCode(code);
+        });
+    }
+
+    private static async Task ResolveLocalVerificationCodeAsync(FrameworkElement root, MailItemViewModel item)
+    {
+        if (!root.IsLoaded || item.IsDraft || item.HasVerificationCode ||
+            !VerificationCodeExtractor.HasStrongHint(item.Subject, item.MailCopy.PreviewText) ||
+            root.DispatcherQueue is not { } dispatcher)
+            return;
+
+        if (WinoApplication.Current is not App app)
+            return;
+
+        var uniqueId = item.UniqueId;
+        var fileId = item.MailCopy.FileId;
+        var resolver = app.Services.GetRequiredService<IVerificationCodeResolver>();
+        var code = await resolver.ResolveLocalAsync(item.MailCopy).ConfigureAwait(false);
+        if (code is null)
+            return;
+
+        dispatcher.TryEnqueue(() =>
+        {
+            if (item.UniqueId != uniqueId || item.MailCopy.FileId != fileId)
+                return;
+
+            item.ApplyVerificationCode(code);
+        });
     }
 
     [DynamicWindowsRuntimeCast(typeof(DependencyObject))]

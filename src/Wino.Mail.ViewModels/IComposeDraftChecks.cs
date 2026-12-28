@@ -9,13 +9,15 @@ public enum ComposeDraftCheckKind
 {
     ImageDescription,
     ReadableText,
-    MessageSize
+    MessageSize,
+    ReplyAllRecipients
 }
 
 /// <summary>
 /// One problem a composer found in the user's own content. <paramref name="Measured"/> is the contrast ratio for
 /// <see cref="ComposeDraftCheckKind.ReadableText"/> and the size in bytes for <see cref="ComposeDraftCheckKind.MessageSize"/>.
 /// <paramref name="Token"/> belongs to the composer that reported the problem.
+/// The page also finds <see cref="ComposeDraftCheckKind.ReplyAllRecipients"/>, whose token is empty.
 /// </summary>
 public sealed record ComposeDraftIssue(ComposeDraftCheckKind Kind, double Measured, bool CanFix, object Token);
 

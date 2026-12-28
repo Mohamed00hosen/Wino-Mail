@@ -50,6 +50,7 @@ public static class ServicesContainerSetup
         services.AddSingleton<IMailUnsubscribeReader, MailUnsubscribeReader>();
         services.AddSingleton<IMailAttachmentIndexService, MailAttachmentIndexService>();
         services.AddSingleton<IMimeFileService, MimeFileService>();
+        services.AddSingleton<IVerificationCodeResolver, VerificationCodeResolver>();
         services.AddTransient<IPersonHubStore, PersonHubStore>();
         services.AddTransient<IMimeBackfillStore, MimeBackfillStore>();
         services.AddSingleton<MimeBackfillStateStore>();
@@ -71,6 +72,8 @@ public static class ServicesContainerSetup
         services.AddSingleton<IMailFollowUpService, MailFollowUpService>();
         services.AddSingleton<IScheduledSendService, ScheduledSendService>();
         services.AddSingleton<IIgnoredThreadService, IgnoredThreadService>();
+        services.AddSingleton<IMailingListService, MailingListService>();
+        services.AddSingleton<IMailingListScanner, MailingListScanner>();
         services.AddTransient<IPop3PersistenceService, Pop3PersistenceService>();
         services.AddTransient<IMailCategoryService, MailCategoryService>();
         services.AddTransient<IMailFilterService, MailFilterService>();
@@ -140,6 +143,7 @@ public static class ServicesContainerSetup
         services.AddSingleton<ISyncSnapshotKeyService, SyncSnapshotKeyService>();
         services.AddTransient<IWinoAccountDataSyncService, WinoAccountDataSyncService>();
         services.AddSingleton<IPictureStorageService, PictureStorageService>();
+        services.AddSingleton<ICustomNotificationSoundService, CustomNotificationSoundService>();
         services.AddSingleton<IThumbnailService, ThumbnailService>();
         services.AddSingleton<AccountProfilePictureMaintenance>();
         services.AddSingleton<AccountSenderPictureDirectory>();

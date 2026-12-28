@@ -47,6 +47,7 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
     [NotifyPropertyChangedFor(nameof(DraftId))]
     [NotifyPropertyChangedFor(nameof(Id))]
     [NotifyPropertyChangedFor(nameof(HasVerificationCode))]
+    [NotifyPropertyChangedFor(nameof(ResolvedVerificationCode))]
     [NotifyPropertyChangedFor(nameof(Subject))]
     [NotifyPropertyChangedFor(nameof(PreviewText))]
     [NotifyPropertyChangedFor(nameof(FromAddress))]
@@ -213,6 +214,8 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
     private string? _threadKeyCache;
     private string? _threadKeyCacheThreadId;
     private Guid _threadKeyCacheAccountId;
+    private string? _resolvedVerificationCode;
+    private Guid _resolvedVerificationFileId;
 
     /// <summary>
     /// Conversation key in the list. The projection reads it several times per item on every
@@ -452,8 +455,27 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
         set => SetProperty(MailCopy.Id, value, MailCopy, (u, n) => u.Id = n);
     }
 
-    // Personal build: only realized rows inspect the local header, even if a translated headline is showing.
-    public bool HasVerificationCode => !IsDraft && VerificationCodeExtractor.FromHeader(Subject, MailCopy.PreviewText) != null;
+    // Personal build: header or cached code first; realized rows may resolve a missing code from local MIME.
+    public string? ResolvedVerificationCode => !IsDraft
+        ? VerificationCodeExtractor.FromHeader(Subject, MailCopy.PreviewText) ??
+          (MailCopy.FileId != Guid.Empty && _resolvedVerificationFileId == MailCopy.FileId ? _resolvedVerificationCode : null)
+        : null;
+
+    public bool HasVerificationCode => ResolvedVerificationCode != null;
+
+    public void ApplyVerificationCode(string? code)
+    {
+        if (IsDraft || string.IsNullOrWhiteSpace(code) || MailCopy.FileId == Guid.Empty)
+            return;
+
+        if (_resolvedVerificationFileId == MailCopy.FileId && string.Equals(_resolvedVerificationCode, code, StringComparison.Ordinal))
+            return;
+
+        _resolvedVerificationFileId = MailCopy.FileId;
+        _resolvedVerificationCode = code;
+        OnPropertyChanged(nameof(ResolvedVerificationCode));
+        OnPropertyChanged(nameof(HasVerificationCode));
+    }
 
     public string Subject
     {
@@ -788,7 +810,10 @@ public partial class MailItemViewModel : ObservableObject, IMailListItem, IMailI
         }
 
         if ((changedFlags & (MailCopyChangeFlags.Subject | MailCopyChangeFlags.PreviewText | MailCopyChangeFlags.IsDraft)) != 0)
+        {
             Queue(nameof(HasVerificationCode));
+            Queue(nameof(ResolvedVerificationCode));
+        }
 
         if ((changedFlags & MailCopyChangeFlags.CreationDate) != 0)
         {

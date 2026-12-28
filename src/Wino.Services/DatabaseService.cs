@@ -282,6 +282,7 @@ VALUES
             Connection.CreateTableAsync<MailFollowUpReminder>(),
             Connection.CreateTableAsync<ScheduledSend>(),
             Connection.CreateTableAsync<IgnoredMailThread>(),
+            Connection.CreateTableAsync<MailingListSubscription>(),
             Connection.CreateTableAsync<AccountProviderFeature>(),
             Connection.CreateTableAsync<MailItemFolder>(),
             Connection.CreateTableAsync<SharedMailbox>(),
