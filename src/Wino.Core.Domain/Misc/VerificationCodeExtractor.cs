@@ -38,6 +38,16 @@ public static partial class VerificationCodeExtractor
         RegexOptions.CultureInvariant)]
     private static partial Regex CandidateRegex();
 
+    // Personal build: some IMAP servers glue preview blocks together ("code362985If").
+    [GeneratedRegex(@"(?<=[a-z]{3})(?=\d{4,8}(?!\d))", RegexOptions.CultureInvariant)]
+    private static partial Regex GluedWordBoundaryRegex();
+
+    [GeneratedRegex(@"(?<=\d{4,8})(?=[A-Z][a-z])", RegexOptions.CultureInvariant)]
+    private static partial Regex GluedSentenceBoundaryRegex();
+
+    [GeneratedRegex(@"^\d{4,}[A-Za-z]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex GluedDigitsThenLettersRegex();
+
     [GeneratedRegex(@"^\d(?:" + Gap + @"\d){3,7}$",
         RegexOptions.CultureInvariant)]
     private static partial Regex SingleDigitGroupingRegex();
@@ -112,6 +122,15 @@ public static partial class VerificationCodeExtractor
         if (string.IsNullOrWhiteSpace(body) || !body.Any(char.IsDigit))
             return null;
 
+        if (TryExtractCore(body) is { } code)
+            return code;
+
+        var normalized = NormalizeGluedText(body);
+        return string.Equals(normalized, body, StringComparison.Ordinal) ? null : TryExtractCore(normalized);
+    }
+
+    private static string? TryExtractCore(string body)
+    {
         var keywords = KeywordRegex().Matches(body);
         if (keywords.Count == 0)
             return null;
@@ -129,6 +148,14 @@ public static partial class VerificationCodeExtractor
         }
 
         return null;
+    }
+
+    // Personal build: preview text from some servers joins block elements without whitespace.
+    private static string NormalizeGluedText(string body)
+    {
+        var spaced = GluedWordBoundaryRegex().Replace(body, " ");
+        spaced = GluedSentenceBoundaryRegex().Replace(spaced, " ");
+        return spaced;
     }
 
     private static int? LastKeywordEnd(string text)
@@ -203,6 +230,9 @@ public static partial class VerificationCodeExtractor
         var raw = body.Substring(index, length);
         var normalized = NormalizeCode(raw);
         if (normalized == null)
+            return false;
+
+        if (GluedDigitsThenLettersRegex().IsMatch(normalized))
             return false;
 
         if (OverlapsExcluded(index, length, excluded) ||

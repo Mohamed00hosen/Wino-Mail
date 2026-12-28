@@ -11,6 +11,7 @@ using Wino.Core.Domain.Extensions;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Folders;
 using Wino.Core.Domain.Models.MailItem;
+using Wino.Core.Domain.Models.Synchronization;
 using Wino.Mail.ViewModels.Requests;
 using Wino.Mail.WinUI.Activation;
 using Wino.Services.Interfaces;
@@ -50,45 +51,59 @@ public partial class App
         }
     }
 
-    private bool _confirmingMarkAllRead;
+    private bool _markingAllRead;
 
-    // Personal build: confirm an exact snapshot. Messages arriving during the prompt stay unread.
-    private async Task ConfirmMarkAllReadAsync()
+    // Personal build: run from the tray without opening the window or asking for confirmation.
+    private async Task MarkAllReadFromTrayAsync()
     {
-        if (_confirmingMarkAllRead || !_hasConfiguredAccounts)
+        if (_markingAllRead || !_hasConfiguredAccounts)
             return;
 
-        _confirmingMarkAllRead = true;
+        _markingAllRead = true;
         try
         {
-            await ActivatePreferredWindowAsync();
-            await WaitForShellModeNavigationAsync();
-            if (!HasShellWindow() || IsShellWindowLocked())
-                return;
+            using var actionScope = Services.GetRequiredService<IAppLockService>().AllowActionsWhileLocked();
 
             var unread = await LoadUnreadSnapshotAsync();
-            if (!HasShellWindow() || IsShellWindowLocked())
-                return;
-
-            var dialogs = Services.GetRequiredService<IMailDialogService>();
-            var title = Translator.FolderOperation_MarkAllAsRead;
             if (unread.Count == 0)
-            {
-                dialogs.InfoBarMessage(title, Translator.Widgets_NoUnreadMail, InfoBarMessageType.Information);
-                return;
-            }
-
-            if (!await dialogs.ShowConfirmationDialogAsync(string.Format(Translator.Tray_MarkAllReadQuestion, unread.Count), title, title)
-                || !HasShellWindow() || IsShellWindowLocked())
                 return;
 
             var coordinator = Services.GetRequiredService<WinoRequestCoordinator>();
+            var requestProcessor = Services.GetRequiredService<IWinoRequestProcessor>();
+            var synchronizationManager = Services.GetRequiredService<ISynchronizationManager>();
+            var notificationBuilder = Services.GetRequiredService<INotificationBuilder>();
+
             foreach (var group in unread.GroupBy(MailConversationIdentity.AccountId))
-                await coordinator.ExecuteMailOperationAsync(new MailOperationPreperationRequest(MailOperation.MarkAsRead, group.ToList()));
+            {
+                var answered = await coordinator.AnswerMailOperationAsync(
+                    new MailOperationPreperationRequest(MailOperation.MarkAsRead, group.ToList()));
+                if (answered is null)
+                    continue;
+
+                var requests = await requestProcessor.PrepareRequestsAsync(answered);
+                if (requests is null || requests.Count == 0)
+                    continue;
+
+                foreach (var request in requests)
+                    await synchronizationManager.QueueRequestAsync(request, group.Key, triggerSynchronization: false, allowUndo: false);
+
+                var result = await synchronizationManager.SynchronizeMailAsync(new MailSynchronizationOptions
+                {
+                    AccountId = group.Key,
+                    Type = MailSynchronizationType.ExecuteRequests
+                });
+                Log.Information("Tray mark all as read ran for account {AccountId}: {State}", group.Key, result.CompletedState);
+            }
+
+            await notificationBuilder.UpdateTaskbarIconBadgeAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Marking all mail as read from the tray failed.");
         }
         finally
         {
-            _confirmingMarkAllRead = false;
+            _markingAllRead = false;
         }
     }
 

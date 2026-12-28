@@ -447,6 +447,11 @@ public interface IPreferencesService : INotifyPropertyChanged
     bool StripLinkTrackingParameters { get; set; }
 
     /// <summary>
+    /// Setting: Block remote web fonts and external stylesheets while remote trackers are blocked.
+    /// </summary>
+    bool BlockRemoteFontsAndStylesheets { get; set; }
+
+    /// <summary>
     /// Setting: Show the destination of a link and ask before opening it.
     /// </summary>
     bool ConfirmBeforeOpeningLinks { get; set; }

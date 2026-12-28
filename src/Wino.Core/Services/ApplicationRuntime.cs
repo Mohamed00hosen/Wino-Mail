@@ -29,6 +29,7 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
     IRecipient<AccountSetupInProgressMessage>, IAsyncDisposable
 {
     private const int InboxSyncsPerFullSync = 5;
+    private static readonly TimeSpan CoveredAccountMaintenanceInterval = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan QuotaDueCheckInterval = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan InboxRerunPollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan InboxRerunWaitLimit = TimeSpan.FromMinutes(2);
@@ -1355,11 +1356,16 @@ public sealed class ApplicationRuntime : IApplicationRuntime,
         if (account.IsNetworkAccessBlocked())
             return;
 
-        // A full pass is due once per InboxSyncsPerFullSync intervals, measured in time so that accounts covered
-        // live (which skip their inbox ticks) still get it. Covered accounts skip everything else.
+        // A full pass is due once per InboxSyncsPerFullSync intervals. Personal build: an account covered live by
+        // relay or IDLE still gets a full-folder pass, but only every CoveredAccountMaintenanceInterval (30 min),
+        // instead of every few minutes, so the background timer stops waking it up that often.
         var now = _timeProvider.GetUtcNow();
+        var coveredLive = _coordinator.Snapshot.Coverage.TryGetValue(account.Id, out var coverage) && coverage.IsCovered;
+        var maintenanceInterval = _coordinator.MailSyncInterval * InboxSyncsPerFullSync;
+        if (coveredLive && maintenanceInterval < CoveredAccountMaintenanceInterval)
+            maintenanceInterval = CoveredAccountMaintenanceInterval;
         var maintenanceDue = _lastFullFolderSyncUtc.TryGetValue(account.Id, out var lastFullPass)
-            && now - lastFullPass >= _coordinator.MailSyncInterval * InboxSyncsPerFullSync;
+            && now - lastFullPass >= maintenanceInterval;
 
         var personalImap = _platformCapabilities.MailOnly && account.ProviderType == MailProviderType.IMAP4;
         var firstInboxPass = personalImap && !_lastFullFolderSyncUtc.ContainsKey(account.Id);

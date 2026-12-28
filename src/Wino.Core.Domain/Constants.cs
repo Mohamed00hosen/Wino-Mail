@@ -99,7 +99,10 @@ public static class Constants
     public static readonly string[] LinkTrackingParameters =
     [
         "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_cid", "mc_eid", "mkt_tok",
-        "_hsenc", "_hsmi", "vero_id", "yclid", "igshid", "ttclid", "twclid", "oly_enc_id", "oly_anon_id", "ss_email_id"
+        "_hsenc", "_hsmi", "vero_id", "yclid", "igshid", "ttclid", "twclid", "oly_enc_id", "oly_anon_id", "ss_email_id",
+        "igsh", "si", "_ga", "_gl", "gclsrc", "srsltid", "ymclid", "sc_cid", "sc_lid", "sc_llid", "sc_src", "sc_uid",
+        "trk_contact", "trk_msg", "trk_module", "trk_sid", "elqtrackid", "elqtrack", "elqaid", "elqat", "elqcampaignid",
+        "pk_campaign", "pk_kwd", "pk_source", "pk_medium", "pk_content", "pk_cid", "vero_conv", "hsctatracking"
     ];
 
     /// <summary>

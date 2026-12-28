@@ -11,6 +11,9 @@ public class MailRenderingOptions
 
     public RemoteContentMode RemoteContent { get; set; } = RemoteContentMode.LoadEverything;
 
+    /// <summary>Web fonts and external stylesheets are blocked while trackers are blocked.</summary>
+    public bool BlockRemoteFontsAndStylesheets { get; set; } = true;
+
     /// <summary>Quoted earlier messages and signatures are shown folded behind a button.</summary>
     public bool FoldEarlierMessages { get; set; }
 

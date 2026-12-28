@@ -111,4 +111,9 @@ Assert-StrongHint '' 'Login' $false
 Assert-StrongHint '' 'Sign in' $false
 Assert-StrongHint '' 'تسجيل الدخول' $false
 Assert-StrongHint '' 'المصادقة' $false
+Assert-Code 'Confirmation code362985If you did not request a confirmation code' '362985'
+Assert-Code 'Confirmation code 362985If you did not request a confirmation code' '362985'
+Assert-Code 'Please confirm your email address. Hi Mazen,Please confirm your email for your new Meta account by entering the following confirmation code.Confirmation code362985If you did not request a confirmation code, you can disregard thi…' '362985' 'Confirm your email for your new Meta account'
+Assert-Code 'Verification code: A2B3C0' 'A2B3C0'
+Assert-Code 'Verification code: abc123456' '123456'
 'Verification code checks passed'

@@ -193,6 +193,19 @@
             Message="{x:Bind domain:Translator.PrivacySecurity_JunkInfo, Mode=OneTime}"
             Severity="Informational" />
 
+        <controls:SettingsCard
+            AutomationProperties.AutomationId="PrivacySecurityBlockRemoteAssetsCard"
+            Description="{x:Bind domain:Translator.PrivacySecurity_BlockRemoteAssets_Description, Mode=OneTime}"
+            Header="{x:Bind domain:Translator.PrivacySecurity_BlockRemoteAssets_Title, Mode=OneTime}">
+            <controls:SettingsCard.HeaderIcon>
+                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Globe" />
+            </controls:SettingsCard.HeaderIcon>
+            <ToggleSwitch
+                AutomationProperties.AutomationId="PrivacySecurityBlockRemoteAssetsToggle"
+                AutomationProperties.Name="{x:Bind domain:Translator.PrivacySecurity_BlockRemoteAssets_Title, Mode=OneTime}"
+                IsOn="{x:Bind ViewModel.PreferencesService.BlockRemoteFontsAndStylesheets, Mode=TwoWay}" />
+        </controls:SettingsCard>
+
         <!--  Exceptions  -->
         <TextBlock
             Margin="0,12,0,4"
@@ -388,6 +401,57 @@
                 AutomationProperties.AutomationId="PrivacySecurityExecutableWarningToggle"
                 AutomationProperties.Name="{x:Bind domain:Translator.PrivacySecurity_ExecutableWarning_Title, Mode=OneTime}"
                 IsOn="{x:Bind ViewModel.PreferencesService.WarnBeforeOpeningExecutableAttachments, Mode=TwoWay}" />
+        </controls:SettingsCard>
+
+        <!--  What Wino shares  -->
+        <TextBlock
+            Margin="0,12,0,4"
+            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+            Text="{x:Bind domain:Translator.PrivacySecurity_SharingHeader, Mode=OneTime}" />
+
+        <controls:SettingsCard
+            AutomationProperties.AutomationId="PrivacySecurityGravatarCard"
+            Description="{x:Bind domain:Translator.PrivacySecurity_Gravatar_Description, Mode=OneTime}"
+            Header="{x:Bind domain:Translator.PrivacySecurity_Gravatar_Title, Mode=OneTime}">
+            <controls:SettingsCard.HeaderIcon>
+                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="PersonSquare" />
+            </controls:SettingsCard.HeaderIcon>
+            <ToggleSwitch
+                AutomationProperties.AutomationId="PrivacySecurityGravatarToggle"
+                AutomationProperties.Name="{x:Bind domain:Translator.PrivacySecurity_Gravatar_Title, Mode=OneTime}"
+                IsOn="{x:Bind ViewModel.PreferencesService.IsGravatarEnabled, Mode=TwoWay}" />
+        </controls:SettingsCard>
+
+        <controls:SettingsCard
+            AutomationProperties.AutomationId="PrivacySecurityFaviconsCard"
+            Description="{x:Bind domain:Translator.PrivacySecurity_Favicons_Description, Mode=OneTime}"
+            Header="{x:Bind domain:Translator.PrivacySecurity_Favicons_Title, Mode=OneTime}">
+            <controls:SettingsCard.HeaderIcon>
+                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Globe" />
+            </controls:SettingsCard.HeaderIcon>
+            <ToggleSwitch
+                AutomationProperties.AutomationId="PrivacySecurityFaviconsToggle"
+                AutomationProperties.Name="{x:Bind domain:Translator.PrivacySecurity_Favicons_Title, Mode=OneTime}"
+                IsOn="{x:Bind ViewModel.PreferencesService.IsFaviconEnabled, Mode=TwoWay}" />
+        </controls:SettingsCard>
+
+        <controls:SettingsCard
+            AutomationProperties.AutomationId="PrivacySecurityLoggingCard"
+            Description="{x:Bind domain:Translator.PrivacySecurity_Logging_Description, Mode=OneTime}"
+            Header="{x:Bind domain:Translator.PrivacySecurity_Logging_Title, Mode=OneTime}">
+            <controls:SettingsCard.HeaderIcon>
+                <coreControls:WinoFontIcon FontFamily="{ThemeResource WinoIconFontFamily}" Icon="Bug" />
+            </controls:SettingsCard.HeaderIcon>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ToggleSwitch
+                    AutomationProperties.AutomationId="PrivacySecurityLoggingToggle"
+                    AutomationProperties.Name="{x:Bind domain:Translator.PrivacySecurity_Logging_Title, Mode=OneTime}"
+                    IsOn="{x:Bind ViewModel.PreferencesService.IsLoggingEnabled, Mode=TwoWay}" />
+                <Button
+                    AutomationProperties.AutomationId="PrivacySecurityOpenLogFolderButton"
+                    Command="{x:Bind ViewModel.OpenLogFolderCommand}"
+                    Content="{x:Bind domain:Translator.PrivacySecurity_OpenLogFolder, Mode=OneTime}" />
+            </StackPanel>
         </controls:SettingsCard>
 
         <!--  Related settings  -->

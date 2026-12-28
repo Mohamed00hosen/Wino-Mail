@@ -66,6 +66,7 @@ public partial class PreferencesService(IConfigurationService configurationServi
         => new MailRenderingOptions()
         {
             RemoteContent = RemoteContentMode,
+            BlockRemoteFontsAndStylesheets = BlockRemoteFontsAndStylesheets,
             RenderPlaintextLinks = RenderPlaintextLinks,
             FoldEarlierMessages = IsReaderFoldingEnabled,
             FoldConversation = IsReaderFoldingEnabled && IsConversationFoldingEnabled,
@@ -354,6 +355,8 @@ public partial class PreferencesService(IConfigurationService configurationServi
         get => _configurationService.Get(nameof(StripLinkTrackingParameters), true);
         set => SetPropertyAndSave(nameof(StripLinkTrackingParameters), value);
     }
+
+    public bool BlockRemoteFontsAndStylesheets { get => _configurationService.Get(nameof(BlockRemoteFontsAndStylesheets), true); set => SetPropertyAndSave(nameof(BlockRemoteFontsAndStylesheets), value); }
 
     public bool ConfirmBeforeOpeningLinks
     {

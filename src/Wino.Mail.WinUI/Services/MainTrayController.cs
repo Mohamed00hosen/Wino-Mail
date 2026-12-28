@@ -17,7 +17,7 @@ internal sealed partial class MainTrayController : IDisposable
         IReadOnlyList<NativeTrayIcon.NativeTrayMenuItem> menu = new NativeTrayIcon.NativeTrayMenuItem[]
         {
             new(Translator.SystemTrayMenu_ShowWino, openMail, IsDefault: true),
-            new(Translator.FolderOperation_MarkAllAsRead + "…", markAllRead),
+            new(Translator.FolderOperation_MarkAllAsRead, markAllRead),
             NativeTrayIcon.NativeTrayMenuItem.Separator(),
             new(Translator.SystemTrayMenu_ExitWino, exit)
         };

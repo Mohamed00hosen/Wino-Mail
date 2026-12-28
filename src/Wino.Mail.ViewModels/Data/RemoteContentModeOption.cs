@@ -70,12 +70,12 @@ public sealed partial class RemoteContentModeOption : ObservableObject
             Translator.PrivacySecurity_ModeBlockTrackers_Title,
             Translator.PrivacySecurity_ModeBlockTrackers_Tagline,
             [
-                Translator.PrivacySecurity_ModeBlockTrackers_Loads1,
-                Translator.PrivacySecurity_ModeBlockTrackers_Loads2
+                Translator.PrivacySecurity_ModeBlockTrackers_Loads1
             ],
             [
                 Translator.PrivacySecurity_ModeBlockTrackers_Blocks1,
-                Translator.PrivacySecurity_ModeBlockTrackers_Blocks2
+                Translator.PrivacySecurity_ModeBlockTrackers_Blocks2,
+                Translator.PrivacySecurity_ModeBlockTrackers_Blocks3
             ],
             Translator.PrivacySecurity_ModeBlockTrackers_Note,
             true,

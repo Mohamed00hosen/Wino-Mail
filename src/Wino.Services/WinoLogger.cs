@@ -98,7 +98,8 @@ public class WinoLogger : IWinoLogger
 #else
             options.Debug = false;
 #endif
-            options.AutoSessionTracking = true;
+            // Personal build: no release-health session envelopes in the background.
+            options.AutoSessionTracking = false;
 
             // Set user context, filter out expected conditions and scrub encoded secrets.
             options.SetBeforeSend((sentryEvent, hint) =>
@@ -127,17 +128,19 @@ public class WinoLogger : IWinoLogger
         ApplyAppMetadataToScope();
         RegisterPreferenceChangedHandler();
 
-        Log.Logger = new LoggerConfiguration()
+        var loggerConfiguration = new LoggerConfiguration()
                     .MinimumLevel.ControlledBy(_levelSwitch)
                     .WriteTo.File(fullLogFilePath, retainedFileCountLimit: 3, rollOnFileSizeLimit: true, rollingInterval: RollingInterval.Day)
                     // Sentry breadcrumbs must go through the explicit sanitized telemetry APIs.
                     // Local structured logs can contain mailbox or filesystem identifiers.
                     .WriteTo.Sentry(minimumBreadcrumbLevel: Serilog.Events.LogEventLevel.Fatal,
                                    minimumEventLevel: Serilog.Events.LogEventLevel.Fatal)
-                    .WriteTo.Debug()
                     .Enrich.FromLogContext()
-                    .Enrich.With(new DiagnosticIdEnricher(_preferencesService))
-                    .CreateLogger();
+                    .Enrich.With(new DiagnosticIdEnricher(_preferencesService));
+#if DEBUG
+        loggerConfiguration = loggerConfiguration.WriteTo.Debug();
+#endif
+        Log.Logger = loggerConfiguration.CreateLogger();
     }
 
     public void LogDraftUpdateFailure(System.Guid accountId, System.Guid messageId)

@@ -319,7 +319,7 @@ public partial class App : WinoApplication,
 
         try
         {
-            _trayIcon = new MainTrayController(dispatcher, ActivatePreferredWindowAsync, ConfirmMarkAllReadAsync, ExitApplicationAsync);
+            _trayIcon = new MainTrayController(dispatcher, ActivatePreferredWindowAsync, MarkAllReadFromTrayAsync, ExitApplicationAsync);
         }
         catch (Exception ex)
         {

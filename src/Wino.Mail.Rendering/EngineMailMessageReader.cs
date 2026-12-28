@@ -415,9 +415,14 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
     {
         var remoteContent = options?.RemoteContent ?? DomainRemoteContentMode.BlockAll;
         var isEverythingBlocked = remoteContent == DomainRemoteContentMode.BlockAll;
+        // Personal build: web fonts and external stylesheets can reveal the reader's IP; blocked by default in tracker mode.
+        var blockRemoteAssets = remoteContent == DomainRemoteContentMode.BlockTrackers &&
+            (options?.BlockRemoteFontsAndStylesheets ?? true);
+        var allowRemoteAssets = !isEverythingBlocked && !blockRemoteAssets;
 
         return new ReaderLoadOptions
         {
+            Policy = MailPrivacyPolicy.Value,
             User = new UserPolicyAdjustments
             {
                 RemoteContent = ToEngineMode(remoteContent),
@@ -434,9 +439,9 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
             ReplyRow = options?.FoldConversation == true ? CreateReplyRow() : null,
             FoldRowTemplate = FoldRowTemplate,
 
-            // Block all covers images only inside the engine; web fonts and font style sheets are their own switches.
-            RemoteFonts = !isEverythingBlocked,
-            FontStylesheets = !isEverythingBlocked,
+            // Block all covers images in the engine; tracker mode blocks fonts and stylesheets unless allowed above.
+            RemoteFonts = allowRemoteAssets,
+            FontStylesheets = allowRemoteAssets,
             Presentation = _presentation.CreateOptions()
         };
     }
