@@ -47,6 +47,7 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
     private int _loadVersion;
     private int _shownVersion;
     private bool _areReplyRowsStale;
+    private IMailContent? _variant;
 
     public EngineMailMessageReader(IMailView view,
                                    MailEngineHost engineHost,
@@ -253,6 +254,7 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
         _accessibleText = accessibleText;
         _loadOptions = CreateLoadOptions(options, false);
         _isVariantShown = false;
+        _variant = null;
 
         if (_areReplyRowsStale)
         {
@@ -287,7 +289,10 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
         await _view.LoadAsync(variant, loadOptions with { Mode = ToRenderMode(_isReaderView), Presentation = _presentation.CreateOptions() });
 
         if (version == Volatile.Read(ref _loadVersion))
+        {
             _isVariantShown = true;
+            _variant = variant;
+        }
     }
 
     /// <summary>Puts the loaded message back after <see cref="ShowHtmlVariantAsync"/>.</summary>
@@ -301,7 +306,10 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
         await _view.LoadAsync(content, loadOptions with { Mode = ToRenderMode(_isReaderView), Presentation = _presentation.CreateOptions() });
 
         if (version == Volatile.Read(ref _loadVersion))
+        {
             _isVariantShown = false;
+            _variant = null;
+        }
     }
 
     /// <summary>
@@ -377,6 +385,7 @@ public sealed partial class EngineMailMessageReader : IMailMessageReader, IMailM
         _accessibleText = string.Empty;
         _loadOptions = null;
         _isVariantShown = false;
+        _variant = null;
     }
 
     // The engine asks on its worker thread, so the fallback title is read here, on the caller's.
