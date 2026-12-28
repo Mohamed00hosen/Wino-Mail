@@ -52,7 +52,7 @@ public sealed class EngineHtmlReaderSession : IHtmlMailReaderSession
 
         await _view.LoadAsync(HtmlMailContent.FromHtml(request.Html), new ReaderLoadOptions
         {
-            Policy = isBlocked ? MailPrivacyPolicy.Blocked : MailPrivacyPolicy.Value,
+            Policy = MailPrivacyPolicy.For(isBlocked ? RemoteContentMode.BlockAll : RemoteContentMode.BlockTrackers),
             User = new UserPolicyAdjustments
             {
                 RemoteContent = isBlocked ? RemoteContentMode.BlockAll : RemoteContentMode.BlockTrackers,

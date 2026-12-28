@@ -37,19 +37,26 @@ public static class MailPrivacyPolicy
         "object",
         "embed",
         "applet",
-        "portal",
         "link",
         "base",
-        "audio",
-        "video",
         "source",
         "track",
         "noscript"
     ];
 
+    private static readonly string[] UnwrappedElementTags =
+    [
+        "audio",
+        "video",
+        "portal"
+    ];
+
     public static MailPolicy Value { get; } = Create();
 
     public static MailPolicy Blocked { get; } = CreateBlocked();
+
+    public static MailPolicy For(RemoteContentMode mode)
+        => mode == RemoteContentMode.BlockAll ? Blocked : Value;
 
     private static MailPolicy Create()
     {
@@ -81,13 +88,15 @@ public static class MailPrivacyPolicy
         var elements = new Dictionary<string, ElementRule>(Value.Sanitizer.Elements, StringComparer.OrdinalIgnoreCase);
         foreach (var tag in BlockedElementTags)
             elements[tag] = new ElementRule("wino.block." + tag, ElementAction.Remove, new HashSet<string>());
+        foreach (var tag in UnwrappedElementTags)
+            elements[tag] = new ElementRule("wino.unwrap." + tag, ElementAction.Unwrap, new HashSet<string>());
 
         return Value with
         {
             Resources = Value.Resources with
             {
                 Mode = RemoteContentMode.BlockAll,
-                // Tuval 1.1.1 treats empty RemoteKinds as unrestricted; a nonempty set with no valid kind denies all remote requests while cid/data resolve first.
+                // shortcut: Tuval 1.1.1 treats empty RemoteKinds as unrestricted; replace the sentinel with an explicit deny-all option when Tuval exposes one.
                 RemoteKinds = new HashSet<ResourceKind> { (ResourceKind)byte.MaxValue }
             },
             Css = Value.Css with { DropImports = true },

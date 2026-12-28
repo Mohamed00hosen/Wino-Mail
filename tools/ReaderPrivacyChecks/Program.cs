@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Text;
+using Wino.Core.Domain;
 using Wino.Mail.Rendering;
 using Wino.Services;
 using Wino.Tuval.Dom;
@@ -27,6 +29,10 @@ internal static class Program
   <object data="https://object.example.invalid/file.swf"></object>
   <embed src="https://embed.example.invalid/plugin">
   <div id="event-target" onclick="alert('event-marker')" onmouseover="alert('event-marker-2')">Event trap</div>
+  <audio controls src="https://audio.example.invalid/tone.mp3"><p id="audio-fallback">Audio fallback <img id="audio-inline" src="cid:audio-logo" alt="Audio inline"></p></audio>
+  <video controls src="https://video.example.invalid/movie.mp4"><p id="video-fallback">Video fallback <img id="video-inline" src="cid:video-logo" alt="Video inline"></p><track src="https://track.example.invalid/captions.vtt"></video>
+  <portal src="https://portal.example.invalid/page"><p id="portal-fallback">Portal fallback</p></portal>
+  <picture><source srcset="https://source.example.invalid/photo.webp"><img id="picture-logo" src="cid:picture-logo" alt="Picture"></picture>
   <img id="inline-logo" src="cid:logo" alt="Inline logo">
   <img id="remote-pixel" src="https://pixel.example.invalid/pixel.png" width="1" height="1" alt="">
 </body>
@@ -40,7 +46,12 @@ internal static class Program
         "object",
         "embed",
         "link",
-        "base"
+        "base",
+        "audio",
+        "video",
+        "source",
+        "track",
+        "portal"
     };
 
     private static readonly string[] RemovedMarkers =
@@ -49,6 +60,11 @@ internal static class Program
         "frame.example.invalid",
         "object.example.invalid",
         "embed.example.invalid",
+        "audio.example.invalid",
+        "video.example.invalid",
+        "track.example.invalid",
+        "source.example.invalid",
+        "portal.example.invalid",
         "fonts.example.invalid",
         "dns.example.invalid",
         "cdn.example.invalid",
@@ -70,6 +86,7 @@ internal static class Program
     private static void Main()
     {
         CheckPolicy();
+        CheckPolicyWiring();
         CheckSanitizing();
         CheckLinks();
         Console.WriteLine("Reader privacy checks passed.");
@@ -85,6 +102,57 @@ internal static class Program
         Require(
             !Enum.GetValues<ResourceKind>().Any(policy.Resources.RemoteKinds.Contains),
             "Blocked policy RemoteKinds must match no real ResourceKind.");
+
+        var expectedActions = new (string Tag, ElementAction Action)[]
+        {
+            ("script", ElementAction.Remove),
+            ("iframe", ElementAction.Remove),
+            ("object", ElementAction.Remove),
+            ("embed", ElementAction.Remove),
+            ("link", ElementAction.Remove),
+            ("base", ElementAction.Remove),
+            ("audio", ElementAction.Unwrap),
+            ("video", ElementAction.Unwrap),
+            ("portal", ElementAction.Unwrap),
+            ("source", ElementAction.Remove),
+            ("track", ElementAction.Remove)
+        };
+
+        foreach (var (tag, action) in expectedActions)
+        {
+            Require(
+                policy.Sanitizer.Elements.TryGetValue(tag, out var rule) && rule.Action == action,
+                $"Blocked policy must apply {action} to <{tag}>.");
+        }
+
+        Require(
+            ReferenceEquals(MailPrivacyPolicy.For(RemoteContentMode.BlockAll), MailPrivacyPolicy.Blocked),
+            "BlockAll mode must select the strict blocked policy.");
+        Require(
+            ReferenceEquals(MailPrivacyPolicy.For(RemoteContentMode.BlockTrackers), MailPrivacyPolicy.Value),
+            "BlockTrackers mode must select the tracker-only policy.");
+        Require(
+            ReferenceEquals(MailPrivacyPolicy.For(RemoteContentMode.LoadEverything), MailPrivacyPolicy.Value),
+            "LoadEverything mode must still select the configurable policy, not bypass the tracker rules.");
+    }
+
+    private static void CheckPolicyWiring([CallerFilePath] string testSourcePath = "")
+    {
+        var renderingDirectory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testSourcePath)!, "..", "..", "src", "Wino.Mail.Rendering"));
+        var callsites = new (string File, string Guard)[]
+        {
+            ("EngineMailMessageReader.cs", "isEverythingBlocked"),
+            ("EngineHtmlReaderSession.cs", "isBlocked"),
+            ("EngineHtmlPrintSource.cs", "RemoteContentMode.BlockAll")
+        };
+
+        foreach (var (file, guard) in callsites)
+        {
+            var source = File.ReadAllText(Path.Combine(renderingDirectory, file));
+            Require(
+                source.Contains($"MailPrivacyPolicy.For({guard}", StringComparison.Ordinal),
+                $"{file} must select its reader policy through MailPrivacyPolicy.For({guard}).");
+        }
     }
 
     private static void CheckSanitizing()
@@ -127,16 +195,23 @@ internal static class Program
         Require(visibleText.Contains("Hello reader", StringComparison.Ordinal), "Visible English text was not retained.");
         Require(visibleText.Contains("مرحبا بالعالم", StringComparison.Ordinal), "Visible Arabic text was not retained.");
 
+        foreach (var fallback in new[] { "Audio fallback", "Video fallback", "Portal fallback" })
+            Require(visibleText.Contains(fallback, StringComparison.Ordinal), $"Safe fallback '{fallback}' was not retained.");
+
         var images = elements.Where(element => TagName(element).Equals("img", StringComparison.OrdinalIgnoreCase)).ToArray();
-        Require(images.Length == 2, $"Expected both synthetic images after sanitizing, got {images.Length}.");
-        Require(images.Any(image => HasAttribute(image, "src", "cid:logo")), "Inline cid image was not retained.");
+        Require(images.Length == 5, $"Expected all five synthetic images after sanitizing, got {images.Length}.");
+
+        foreach (var inlineCid in new[] { "cid:logo", "cid:audio-logo", "cid:video-logo", "cid:picture-logo" })
+            Require(images.Any(image => HasAttribute(image, "src", inlineCid)), $"Inline cid image '{inlineCid}' was not retained.");
         // Sanitizing keeps remote URLs; ResourceDecider is the remote-content enforcement point.
         Require(
             images.Any(image => HasAttribute(image, "src", "https://pixel.example.invalid/pixel.png")),
             "Remote pixel URL must remain after sanitizing for the resource decider to block it.");
 
-        var strictDecider = new ResourceDecider(policy.Resources, new UserPolicyAdjustments { RemoteContent = RemoteContentMode.BlockAll });
-        var independentDecider = new ResourceDecider(policy.Resources, new UserPolicyAdjustments { RemoteContent = RemoteContentMode.LoadEverything });
+        var strictUser = new UserPolicyAdjustments { RemoteContent = RemoteContentMode.BlockAll };
+        var loadEverythingUser = new UserPolicyAdjustments { RemoteContent = RemoteContentMode.LoadEverything };
+        var strictDecider = new ResourceDecider(policy.With(strictUser).Resources, strictUser);
+        var independentDecider = new ResourceDecider(policy.With(loadEverythingUser).Resources, loadEverythingUser);
 
         foreach (var scheme in new[] { Uri.UriSchemeHttps, Uri.UriSchemeHttp })
         {
@@ -204,6 +279,18 @@ internal static class Program
 
         CheckUntouchedLink(sanitizer, "https://links.example.invalid/landing?token=AbC%2B123&code=abc_123-XYZ#section-2");
         CheckUntouchedLink(sanitizer, "https://links.example.invalid/plain-page#top");
+
+        var policyParameters = new HashSet<string>(MailPrivacyPolicy.Value.Links.TrackingParameters, StringComparer.OrdinalIgnoreCase);
+        foreach (var key in Constants.LinkTrackingParameters)
+        {
+            Require(policyParameters.Contains(key), $"Reader policy is missing tracking parameter '{key}'.");
+
+            var original = new Uri($"https://links.example.invalid/landing?{key}=tracked&token=keep#section-2");
+            var cleaned = sanitizer.Clean(original, out var removedCount);
+            Require(removedCount == 1, $"Expected '{key}' to be removed once, got {removedCount} removals.");
+            Require(cleaned.Query == "?token=keep", $"Tracking parameter '{key}' changed the kept query to '{cleaned.Query}'.");
+            Require(cleaned.Fragment == "#section-2", $"Tracking parameter '{key}' changed the link fragment.");
+        }
     }
 
     private static void CheckUntouchedLink(LinkSanitizer sanitizer, string originalText)
